@@ -52,10 +52,13 @@ class Accessory:
     quantity:int=1
     ports_per_unit:int=1
     active:bool=True
+    rating:int|None=None
 
     def metrics(self):
         if type(self.quantity) is not int or self.quantity<1 or type(self.ports_per_unit) is not int or self.ports_per_unit<0 or type(self.active) is not bool:
             raise ValueError("Invalid accessory quantities")
+        if self.rating is not None and (type(self.rating) is not int or self.rating<0):
+            raise ValueError('Invalid accessory rating')
         cost=Decimal(str(self.unit_cost))
         if not cost.is_finite() or cost<0 or not self.name.strip():
             raise ValueError("Invalid accessory price or name")
