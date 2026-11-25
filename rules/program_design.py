@@ -81,12 +81,12 @@ def programming_task(d,skill,active,storage,plan_successes=None,suite=0,host_col
         raise ValueError("Invalid skill, memory or tools")
     if d.rating>maximum_rating(skill):
         raise ValueError("Base rating exceeds programming skill")
-    if min(active,storage)<d.design_mp:
+    if host_color is None and min(active,storage)<d.design_mp:
         raise ValueError("Insufficient computer memory")
     if plan_successes is not None and (type(plan_successes) is not int or plan_successes<1):
         raise ValueError("A completed plan requires successes")
     tn=d.rating+(2 if plan_successes is None else -plan_successes)
-    if min(active,storage)>=2*d.design_mp:
+    if host_color is not None or min(active,storage)>=2*d.design_mp:
         tn-=2
     if host_color is not None:
         if host_color not in ("Blue","Green","Orange","Red") or not 1<=host_security<=2*skill:
@@ -96,7 +96,7 @@ def programming_task(d,skill,active,storage,plan_successes=None,suite=0,host_col
         tn-=("Blue","Green","Orange","Red").index(host_color)+1
     elif host_security:
         raise ValueError("Host security requires a host color")
-    return ProgrammingTask(max(2,tn),skill,min(skill,host_security if host_color else suite),d.design_mp,d.design_mp)
+    return ProgrammingTask(max(2,tn),skill,host_security if host_color else min(skill,suite),d.design_mp,d.design_mp)
 
 def completion_days(task,successes):
     if type(successes) is not int or successes<1:
