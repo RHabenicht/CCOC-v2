@@ -5,7 +5,7 @@ from dataclasses import asdict,replace
 from pathlib import Path
 from rules.persona import Persona
 from rules.custom import CustomDeck
-from rules.stock import STOCK,TERMINALS
+from rules.stock import STOCK,TERMINALS,stock_config
 from rules.utilities import UTILITIES,WORMS
 from rules.ic import MULTIPLIERS
 from rules.program_market import offer
@@ -50,6 +50,7 @@ class App(tk.Tk):
         tab=ttk.Frame(self.tabs,padding=12)
         self.tabs.add(tab,text="Custom order")
         self.vars={}
+        self.vars['stock_model']=tk.StringVar(value='')
         specs=[("name","Deck name","Untitled"),("mpcp","MPCP",8),("bod","Bod",6),("evasion","Evasion",6),("masking","Masking",6),("sensor","Sensor",6),("active","Active memory (Mp)",1000),("storage","Storage memory (Mp)",1500),("io","I/O speed",480),("hardening","Hardening",4),("response","Response Increase",2),("extra_ports","Additional FUPs",0),("cable_cost","Cable and spooler cost",53)]
         for i,(key,label,default) in enumerate(specs):
             col=(i//7)*2
@@ -64,18 +65,37 @@ class App(tk.Tk):
         buttons.grid(row=10,column=0,columnspan=4,sticky="ew",pady=12)
         for label,command in [("Calculate",self.calculate),("Save",self.save_file),("Load",self.load_file),("Inspect legacy XML",self.inspect),("Import legacy deck",self.import_legacy),("Export sheet",self.export)]:
             ttk.Button(buttons,text=label,command=command).pack(side="left",padx=3)
+        ttk.Label(tab,textvariable=self.vars["stock_model"]).grid(row=11,column=0,columnspan=3,sticky="w")
+        ttk.Button(tab,text="Convert to custom",command=self.convert_stock).grid(row=11,column=3,sticky="e")
         self.result=tk.Text(tab,height=13,wrap="word")
-        self.result.grid(row=11,column=0,columnspan=4,sticky="nsew")
+        self.result.grid(row=12,column=0,columnspan=4,sticky="nsew")
         for i in (1,3): tab.columnconfigure(i,weight=1)
-        tab.rowconfigure(11,weight=1)
+        tab.rowconfigure(12,weight=1)
         self.calculate()
+
+    def convert_stock(self):
+        self.vars["stock_model"].set("")
+        self.calculate()
+
+    def select_stock(self,model):
+        d=stock_config(model)
+        if not messagebox.askyesno("Use stock model",f"Replace the current deck configuration with {model}? Inventory is retained."):
+            return
+        values=asdict(d)
+        values.update(values.pop("persona"))
+        values["name"]=model
+        for k,v in values.items():
+            self.vars[k].set(v)
+        self.filter_active.set(False)
+        self.refresh_hardware()
+        self.tabs.select(0)
 
     def current(self):
         v=self.vars
         n=lambda k:int(v[k].get())
         p=Persona(*(n(k) for k in ("mpcp","bod","evasion","masking","sensor")))
         d=CustomDeck(p,*(n(k) for k in ("active","storage","io","hardening","response")),
-            *(v[k].get() for k in ("hot","iccm","reality_filter","ras")),n("extra_ports"),n("cable_cost"),v["sass"].get())
+            *(v[k].get() for k in ("hot","iccm","reality_filter","ras")),n("extra_ports"),n("cable_cost"),v["sass"].get(),v["stock_model"].get())
         return v["name"].get(),d
 
     def show_result(self,value):
@@ -305,6 +325,10 @@ class App(tk.Tk):
         for d in STOCK:
             tree.insert("","end",values=(d.name,d.mpcp,d.hardening,d.active,d.storage,d.io,d.response,f"{d.price:,}",f"{d.availability}/{d.availability_days}d"))
         tree.pack(fill="both",expand=True)
+        def choose(tree):
+            sel=tree.selection()
+            if sel: self.select_stock(tree.item(sel[0],"values")[0])
+        ttk.Button(tab,text="Use selected stock deck",command=lambda:choose(tree)).pack(anchor="w",pady=3)
         ttk.Label(tab,text="Legal low-end cyberterminals (published stock defaults)").pack(anchor="w",pady=(10,3))
         cols2=("name","mpcp","bod","sensor","active","storage","io","price")
         low=ttk.Treeview(tab,columns=cols2,show="headings",height=6)
@@ -314,6 +338,7 @@ class App(tk.Tk):
         for d in TERMINALS:
             low.insert("","end",values=(d.name,d.mpcp,d.bod,d.sensor,d.active,d.storage,d.io,f"{d.price:,}"))
         low.pack(fill="both",expand=True)
+        ttk.Button(tab,text="Use selected stock terminal",command=lambda:choose(low)).pack(anchor="w",pady=3)
         ttk.Label(tab,text="Cold ASIST; always available; Street Index 0.5. Some published default persona ratings exceed custom-building limits.",wraplength=750).pack(anchor="w",pady=5)
 
     def equipment_tab(self):
