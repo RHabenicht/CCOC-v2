@@ -36,17 +36,19 @@ def program(node):
     if node.get("type","").lower() not in ("utility","worm","ic") or name not in UTILITIES and name not in WORMS and name not in MULTIPLIERS:
         raise ValueError("Unsupported program category or name")
     options=[]
+    details=[]
     for child in node:
         opt=ALIASES.get(child.tag,child.tag)
+        for key,value in child.attrib.items():
+            if key!="Rating" or opt not in RATED:
+                details.append((opt+"."+key,value))
         if opt in ("Effect","Psychotropy"):
-            raise ValueError("IC descriptive metadata requires manual review")
-        if opt in ("Limit","Selective","Sensitive") and child.attrib:
-            raise ValueError("Option-specific metadata requires manual review")
+            continue
         options.append((opt,int(child.get("Rating","0")) if opt in RATED else None))
     pack=node.get("Packaging","")
     if pack not in PACKAGING:
         raise ValueError("Unknown program packaging")
-    p=Program(name,int(node.get("Rating","0")),tuple(options),True,False,node.get("name",""),PACKAGING[pack])
+    p=Program(name,int(node.get("Rating","0")),tuple(options),True,False,node.get("name",""),PACKAGING[pack],tuple(details))
     p.metrics()
     return p
 
@@ -102,12 +104,19 @@ def convert(path,indices):
                 if node.tag=="program":
                     p=program(node); programs.append(p)
                     cost=p.metrics()[1]
+                    if p.details:
+                        warnings.append(f"{label}: descriptive option metadata retained; GM adjudicates its game effects.")
                 elif node.tag=="SRItem":
                     a=accessory(node); accessories.append(a); cost=a.unit_cost
                 else:
                     raise ValueError("Unsupported record")
-                if node.get("cost") and Decimal(node.get("cost"))!=cost:
-                    warnings.append(f"{label}: recalculated price differs from legacy price")
+                if node.get("cost"):
+                    try:
+                        old=Decimal(node.get("cost"))
+                        if not old.is_finite() or old!=cost:
+                            warnings.append(f"{label}: recalculated price differs from legacy price")
+                    except ArithmeticError:
+                        warnings.append(f"{label}: invalid saved price; recalculated price used")
             except (ValueError,TypeError,KeyError,ArithmeticError) as e:
                 warnings.append(f"{label}: not converted ({e}); retained in original XML")
     return Conversion(tuple(programs),tuple(accessories),tuple(warnings))
