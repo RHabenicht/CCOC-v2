@@ -11,6 +11,10 @@ from rules.ic import MULTIPLIERS
 from rules.program_market import offer
 from rules.documents import save,load,legacy_inspect,deck_sheet
 from rules.legacy import standard_decks,import_deck
+from rules.project import Project,save_project,load_project,summary
+from rules.inventory import Program,Accessory
+from rules.equipment import CATALOG
+from decimal import Decimal
 
 class App(tk.Tk):
     def __init__(self):
@@ -20,7 +24,11 @@ class App(tk.Tk):
         self.minsize(780,560)
         self.tabs=ttk.Notebook(self)
         self.tabs.pack(fill="both",expand=True,padx=12,pady=12)
+        self.programs=[]
+        self.accessories=[]
+        self.filter_active=tk.BooleanVar(value=False)
         self.deck_tab()
+        self.inventory_tab()
         self.stock_tab()
         self.construction_tab()
         self.assembly_tab()
@@ -69,20 +77,25 @@ class App(tk.Tk):
         self.result.configure(state="disabled")
 
     def calculate(self):
-        try: self.show_result(deck_sheet(*self.current()))
+        try: self.show_result(deck_sheet(*self.current())+'\n\n'+summary(self.project()))
         except (ValueError,TypeError) as e: self.show_result("Invalid configuration: "+str(e))
 
     def save_file(self):
         path=filedialog.asksaveasfilename(defaultextension=".json",filetypes=[("CCOC-v2 project","*.json")])
         if path:
-            try: save(path,*self.current())
+            try: save_project(path,self.project())
             except (ValueError,OSError,TypeError) as e: messagebox.showerror("Save failed",str(e))
 
     def load_file(self):
         path=filedialog.askopenfilename(filetypes=[("CCOC-v2 project","*.json")])
         if path:
             try:
-                name,d=load(path)
+                project=load_project(path)
+                name,d=project.name,project.deck
+                self.programs=list(project.programs)
+                self.accessories=list(project.accessories)
+                self.filter_active.set(project.reality_filter_active)
+                self.refresh_inventory()
                 values=asdict(d)
                 values.update(values.pop("persona"))
                 values["name"]=name
@@ -120,6 +133,10 @@ class App(tk.Tk):
             values["name"]=item.name
             for k,v in values.items():
                 self.vars[k].set(v)
+            self.programs.clear()
+            self.accessories.clear()
+            self.filter_active.set(False)
+            self.refresh_inventory()
             self.calculate()
             self.status.set("Legacy deck converted. Review warnings and save as a new native project.")
         except Exception as e:
@@ -128,8 +145,103 @@ class App(tk.Tk):
     def export(self):
         path=filedialog.asksaveasfilename(defaultextension=".txt",filetypes=[("Text sheet","*.txt")])
         if path:
-            try: Path(path).write_text(deck_sheet(*self.current()),encoding="utf-8")
+            try: Path(path).write_text(deck_sheet(*self.current())+'\n\n'+summary(self.project()),encoding="utf-8")
             except (ValueError,OSError,TypeError) as e: messagebox.showerror("Export failed",str(e))
+
+    def project(self):
+        name,deck=self.current()
+        return Project(name,deck,tuple(self.programs),tuple(self.accessories),self.filter_active.get())
+
+    def inventory_tab(self):
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Inventory")
+        form=ttk.Frame(tab)
+        form.pack(fill="x")
+        name=tk.StringVar(value="Browse")
+        rating=tk.StringVar(value="6")
+        opts=tk.StringVar()
+        stored=tk.BooleanVar(value=True)
+        active=tk.BooleanVar(value=False)
+        ttk.Label(form,text="Program").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(form,textvariable=name,values=sorted(set(UTILITIES)|set(WORMS)),state="readonly",width=24).grid(row=0,column=1,sticky="ew")
+        ttk.Label(form,text="Rating").grid(row=0,column=2)
+        ttk.Entry(form,textvariable=rating,width=6).grid(row=0,column=3)
+        ttk.Label(form,text="Options (Name=rating; …)").grid(row=1,column=0)
+        ttk.Entry(form,textvariable=opts,width=35).grid(row=1,column=1,columnspan=3,sticky="ew")
+        ttk.Checkbutton(form,text="Stored",variable=stored).grid(row=2,column=0)
+        ttk.Checkbutton(form,text="Active",variable=active).grid(row=2,column=1)
+        def add_program():
+            try:
+                options=[]
+                for item in opts.get().split(";"):
+                    if item.strip():
+                        k,sep,v=item.strip().partition("=")
+                        options.append((k.strip(),int(v) if sep else None))
+                p=Program(name.get(),int(rating.get()),tuple(options),stored.get(),active.get())
+                p.metrics()
+                self.programs.append(p)
+                self.refresh_inventory()
+            except (ValueError,KeyError,TypeError) as e: messagebox.showerror("Program",str(e))
+        ttk.Button(form,text="Add program",command=add_program).grid(row=2,column=3)
+        ttk.Separator(form).grid(row=3,column=0,columnspan=4,sticky="ew",pady=8)
+        en=tk.StringVar(value="Keyboard")
+        er=tk.StringVar(value="0")
+        ec=tk.StringVar(value="")
+        eq=tk.StringVar(value="1")
+        ep=tk.StringVar(value="1")
+        ea=tk.BooleanVar(value=True)
+        ttk.Label(form,text="Accessory").grid(row=4,column=0)
+        ttk.Combobox(form,textvariable=en,values=sorted(CATALOG),width=28).grid(row=4,column=1,sticky="ew")
+        ttk.Label(form,text="Rating").grid(row=4,column=2)
+        ttk.Entry(form,textvariable=er,width=6).grid(row=4,column=3)
+        ttk.Label(form,text="Unit price (blank = catalog)").grid(row=5,column=0)
+        ttk.Entry(form,textvariable=ec).grid(row=5,column=1)
+        ttk.Label(form,text="Qty / FUP per unit").grid(row=6,column=0)
+        qbox=ttk.Frame(form)
+        qbox.grid(row=6,column=1,sticky="w")
+        ttk.Entry(qbox,textvariable=eq,width=6).pack(side="left")
+        ttk.Entry(qbox,textvariable=ep,width=6).pack(side="left")
+        ttk.Checkbutton(form,text="Active",variable=ea).grid(row=6,column=2)
+        def add_accessory():
+            try:
+                cost=Decimal(ec.get()) if ec.get().strip() else CATALOG[en.get()].cost(int(er.get()))
+                a=Accessory(en.get(),cost,int(eq.get()),int(ep.get()),ea.get())
+                a.metrics()
+                self.accessories.append(a)
+                self.refresh_inventory()
+            except (ValueError,KeyError,ArithmeticError) as e: messagebox.showerror("Accessory",str(e))
+        ttk.Button(form,text="Add accessory",command=add_accessory).grid(row=6,column=3)
+        self.inventory_list=tk.Listbox(tab,height=7,exportselection=False)
+        self.inventory_list.pack(fill="both",expand=True,pady=5)
+        tools=ttk.Frame(tab)
+        tools.pack(fill="x")
+        def remove():
+            sel=self.inventory_list.curselection()
+            if sel:
+                i=sel[0]
+                if i<len(self.programs): self.programs.pop(i)
+                else: self.accessories.pop(i-len(self.programs))
+                self.refresh_inventory()
+        ttk.Button(tools,text="Remove selected",command=remove).pack(side="left")
+        ttk.Button(tools,text="Recalculate",command=self.refresh_inventory).pack(side="left")
+        ttk.Checkbutton(tools,text="Reality filter active",variable=self.filter_active,command=self.refresh_inventory).pack(side="left",padx=8)
+        self.inventory_result=tk.Text(tab,height=7,wrap="word")
+        self.inventory_result.pack(fill="both",expand=True,pady=5)
+        self.refresh_inventory()
+
+    def refresh_inventory(self):
+        self.inventory_list.delete(0,"end")
+        for p in self.programs:
+            self.inventory_list.insert("end",f"Program: {p.name} {p.rating} | {p.metrics()[0]} Mp | stored={p.stored} active={p.active}")
+        for a in self.accessories:
+            self.inventory_list.insert("end",f"Accessory: {a.quantity} × {a.name} @ {a.unit_cost}")
+        try: value=summary(self.project())
+        except (ValueError,KeyError,TypeError,ArithmeticError) as e: value=str(e)
+        self.inventory_result.configure(state="normal")
+        self.inventory_result.delete("1.0","end")
+        self.inventory_result.insert("1.0",value)
+        self.inventory_result.configure(state="disabled")
+        self.calculate()
 
     def stock_tab(self):
         tab=ttk.Frame(self.tabs,padding=12)
