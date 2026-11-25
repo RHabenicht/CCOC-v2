@@ -938,23 +938,52 @@ class App(tk.Tk):
                 path=filedialog.asksaveasfilename(defaultextension=".json",filetypes=[("CCOC frame project","*.json")])
                 if path: save(path,p)
             except (ValueError,KeyError,TypeError,OSError) as e: messagebox.showerror("Frame project",str(e))
+        def populate(p):
+            kind.set(p.kind)
+            values={"name":p.name,"core":p.core,"skill":p.skill,"persona":"/".join(map(str,p.persona)),
+                    "pilot":p.pilot,"dice":p.extra_dice,"payload":p.payload,"programs":format_payload(p.programs),
+                    "options":format_options(p.core_options),"security":p.host_security,"color":p.host_color}
+            for key,value in values.items(): vs[key].set(value)
+            compute()
+        def import_design():
+            from rules.legacy_frames import records,convert_frame
+            path=filedialog.askopenfilename(filetypes=[("Legacy CCOC XML","*.xml")])
+            if not path:return
+            try:
+                items=records(path)
+                if not items:raise ValueError("No supported frame records in this document")
+                choice=simpledialog.askinteger("Select frame","\n".join(f"{i}: {r.name} ({r.kind}, rating {r.rating})" for i,r in enumerate(items)),parent=self,minvalue=0,maxvalue=len(items)-1)
+                if choice is None:return
+                r=items[choice]
+                skill=simpledialog.askinteger("Programming skill","Enter the original programmer's skill.",parent=self,minvalue=1,initialvalue=int(vs["skill"].get()))
+                if skill is None:return
+                security=0;color="Blue";dice=0;payload=None
+                if r.kind=="IC construct":
+                    security=simpledialog.askinteger("Host security","Enter the original host security rating.",parent=self,minvalue=1)
+                    if security is None:return
+                    color=simpledialog.askstring("Host color","Blue, Green, Orange or Red",parent=self,initialvalue=vs["color"].get())
+                    if color is None:return
+                    color=color.strip().title()
+                elif r.kind!="Dumb":
+                    dice=simpledialog.askinteger("Initiative","Enter the number of additional initiative dice in the original core.",parent=self,minvalue=0,maxvalue=4 if r.kind=="Agent" else 3)
+                    if dice is None:return
+                p,warnings=convert_frame(path,r.group,r.index,skill,security,color,dice,payload)
+                if not messagebox.askyesno("Review conversion","\n".join(warnings)+"\n\nLoad the converted design?",parent=self):return
+                self.attach_archive(path)
+                populate(p)
+            except Exception as e:messagebox.showerror("Legacy frame",str(e),parent=self)
         def load_design():
             path=filedialog.askopenfilename(filetypes=[("CCOC frame project","*.json")])
             if not path:return
             try:
-                p=load(path)
-                kind.set(p.kind)
-                values={"name":p.name,"core":p.core,"skill":p.skill,"persona":"/".join(map(str,p.persona)),
-                        "pilot":p.pilot,"dice":p.extra_dice,"payload":p.payload,"programs":format_payload(p.programs),
-                        "options":format_options(p.core_options),"security":p.host_security,"color":p.host_color}
-                for key,value in values.items(): vs[key].set(value)
-                compute()
+                populate(load(path))
             except (ValueError,KeyError,TypeError,OSError) as e: messagebox.showerror("Frame project",str(e))
         buttons=ttk.Frame(tab)
         buttons.grid(row=12,column=0,columnspan=2,sticky="w",pady=3)
         ttk.Button(buttons,text="Calculate frame",style="Primary.TButton",command=compute).pack(side="left")
         ttk.Button(buttons,text="Save",command=save_design).pack(side="left",padx=4)
         ttk.Button(buttons,text="Load",command=load_design).pack(side="left")
+        ttk.Button(buttons,text="Import legacy frame",command=import_design).pack(side="left",padx=4)
         compute()
 
     def ic_tab(self):
