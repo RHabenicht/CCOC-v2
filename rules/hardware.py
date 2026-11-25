@@ -14,6 +14,7 @@ class Transmission:
     price:int
     availability:str
     street_index:Decimal
+    legality:str
 
 def transmission(kind,rating):
     if type(rating) is not int or rating<1:
@@ -28,7 +29,7 @@ def transmission(kind,rating):
     if kind not in data:
         raise ValueError("Unknown transmission device")
     price,availability,index=data[kind]
-    return Transmission(price,availability,Decimal(index))
+    return Transmission(price,availability,Decimal(index),{"microwave":"8P-U","satellite":"6P-U"}.get(kind,"Legal"))
 
 @dataclass(frozen=True)
 class Hardware:
