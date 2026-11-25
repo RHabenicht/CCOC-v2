@@ -72,6 +72,7 @@ class InventoryResult:
     total:Decimal
     warnings:tuple[str,...]
     hardware_cost:Decimal=Decimal(0)
+    icon_cost:Decimal=Decimal(0)
 
 def inventory(deck,programs=(),accessories=(),reality_filter_active=False,hardware=()):
     quote=deck.calculate()
