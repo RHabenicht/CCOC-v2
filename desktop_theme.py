@@ -169,7 +169,7 @@ class Workspace:
         self.navwindow=self.navcanvas.create_window(0,0,window=self.navbody,anchor="nw")
         self.navcanvas.bind("<Configure>",lambda e:self.navcanvas.itemconfigure(self.navwindow,width=e.width))
         self.navbody.bind("<Configure>",lambda e:self.navcanvas.configure(scrollregion=self.navcanvas.bbox("all")))
-        ttk.Label(self.sidebar,text="SHADOWRUN  /  THIRD EDITION",style="NavGroup.TLabel",padding=(15,10)).pack(fill="x")
+        ttk.Label(self.sidebar,text="SHADOWRUN  /  THIRD EDITION\nUpdated by RHabenicht",style="NavGroup.TLabel",padding=(15,10)).pack(fill="x")
         self.main=ttk.Frame(self.outer,padding=(23,16,17,8))
         self.main.pack(side="left",fill="both",expand=True)
         header=ttk.Frame(self.main)
