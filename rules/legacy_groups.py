@@ -10,6 +10,7 @@ from rules.legacy import read_root
 from rules.inventory import Program,Accessory
 from rules.equipment import CATALOG
 from rules.utilities import UTILITIES,WORMS
+from rules.ic import MULTIPLIERS
 
 @dataclass(frozen=True)
 class Group:
@@ -26,17 +27,19 @@ class Conversion:
     accessories:tuple[Accessory,...]
     warnings:tuple[str,...]
 
-RATED={"Area","Bug-ridden","Crashguard","DINAB","Noise","Sneak","Stealth"}
-ALIASES={"Bug-Ridden":"Bug-ridden","One-Shot":"One-shot"}
+RATED={"Area","Bug-ridden","Crashguard","DINAB","Noise","Sneak","Stealth","Expert Defense","Expert Offense","Trap"}
+ALIASES={"Bug-Ridden":"Bug-ridden","One-Shot":"One-shot","Party-Cluster":"Party Cluster","Expert-Offense":"Expert Offense","Expert-Defense":"Expert Defense","Cascading":"Cascading IC"}
 PACKAGING={"":"source_and_object","Source-code":"source_and_object","OCC":"occ","Source + OCC":"source_and_occ"}
 
 def program(node):
     name=node.get("itemid","")
-    if node.get("type","").lower() not in ("utility","worm") or name not in UTILITIES and name not in WORMS:
+    if node.get("type","").lower() not in ("utility","worm","ic") or name not in UTILITIES and name not in WORMS and name not in MULTIPLIERS:
         raise ValueError("Unsupported program category or name")
     options=[]
     for child in node:
         opt=ALIASES.get(child.tag,child.tag)
+        if opt in ("Effect","Psychotropy"):
+            raise ValueError("IC descriptive metadata requires manual review")
         if opt in ("Limit","Selective","Sensitive") and child.attrib:
             raise ValueError("Option-specific metadata requires manual review")
         options.append((opt,int(child.get("Rating","0")) if opt in RATED else None))
