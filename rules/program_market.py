@@ -1,4 +1,4 @@
-"""Object-code purchasing, Matrix program prices table.
+"""Source and object code purchasing, Matrix program prices table.
 Base size only; option-adjusted design prices are calculated by program_design.
 """
 from dataclasses import dataclass
