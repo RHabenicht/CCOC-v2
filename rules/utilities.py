@@ -1,0 +1,16 @@
+"""Audited utility multipliers from Matrix utility tables.
+Catalog is partial: missing operational entries are not guessed.
+"""
+from rules.program_market import offer
+
+OPERATIONAL = {"Analyze":3,"Browse":1,"Camo":3,"Commlink":1,"Crash":3,
+               "Deception":2,"Decrypt":1,"Defuse":2,"Encrypt":1,"Evaluate":2,
+               "Microwave Link":1,"Radio Link":1,"Remote Control":3,"Satellite Link":2}
+OFFENSIVE = {"Attack-L":2,"Attack-M":3,"Attack-S":4,"Attack-D":5,
+             "Black Hammer":20,"Erosion":3,"Hog":3,"Killjoy":10,"Slow":4,"Steamroller":3}
+DEFENSIVE = {"Armor":3,"Cloak":3,"Lock-On":3,"Medic":4,"Restore":3,"Shield":4}
+UTILITIES = OPERATIONAL | OFFENSIVE | DEFENSIVE
+WORMS = {"Crashworm":2,"Dataworm":3,"Deathworm":2,"Spawnworm":2,"Ringworm":2,"Tapeworm":2}
+
+def utility_offer(name,rating):
+    return offer(rating,UTILITIES[name])
