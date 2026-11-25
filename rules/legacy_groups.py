@@ -72,7 +72,7 @@ def accessory(node):
         suffix={"standard portable":"standard portable","large portable":"large portable","fixed-base":"fixed","fixed":"fixed"}.get(typ)
         key=name.capitalize()+" ("+suffix+")" if suffix else None
     elif name=="Scanner":
-        key={"fingerprint":"Fingerprint scanner","finger/thumbprint":"Fingerprint scanner","palmprint":"Palmprint scanner","retinal":"Retinal scanner","text/picture":"Text/picture scanner"}.get(typ)
+        key={"fingerprint":"Fingerprint scanner","finger/thumbprint":"Fingerprint scanner","palmprint":"Palmprint scanner","retinal":"Retinal scanner","text/picture":"Text/picture scanner","picture":"Text/picture scanner"}.get(typ)
     elif name=="Signal Locator":
         key={"standard":"Signal locator","aod":"AOD signal locator"}.get(typ)
     elif name=="Touchpad":
@@ -87,7 +87,7 @@ def accessory(node):
     chosen=node.get("cost") if entry.maximum_price is not None else None
     cost=entry.cost(r,chosen)
     # Imported equipment is an inventory holding, not automatically fitted.
-    return Accessory(key,cost,1,0,False)
+    return Accessory(key,cost,1,0,False,r)
 
 def convert(path,indices):
     root=read_root(path)
