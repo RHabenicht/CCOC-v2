@@ -25,9 +25,13 @@ class CustomDeck:
     extra_ports: int = 0
     cable_cost: int = 0
     sass: bool = False
+    stock_model: str = ""
 
     def calculate(self, software_multiplier=None):
         p=self.persona
+        if self.stock_model:
+            from rules.stock import stock_quote
+            return stock_quote(self)
         errors=p.errors()
         if errors:
             raise ValueError("; ".join(errors))
