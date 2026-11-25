@@ -17,17 +17,16 @@ from rules.equipment import CATALOG
 from rules.hardware import Hardware,transmission
 from rules.legacy_archive import archive,restore
 from decimal import Decimal
+from desktop_theme import Workspace
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("CCOC-v2 — Shadowrun Third Edition (development preview)")
-        self.geometry("960x680")
-        self.minsize(780,560)
-        self.navigation=ttk.Frame(self,padding=(12,5))
-        self.navigation.pack(fill="x")
-        self.tabs=ttk.Notebook(self)
-        self.tabs.pack(fill="both",expand=True,padx=12,pady=12)
+        self.geometry("1260x840")
+        self.minsize(880,620)
+        self.workspace=Workspace(self)
+        self.tabs=self.workspace.tabs
         self.programs=[]
         self.accessories=[]
         self.hardware=[]
@@ -51,40 +50,57 @@ class App(tk.Tk):
         self.character_tab()
         self.roll_tab()
         self.legacy_archive_tab()
-        self.section=tk.StringVar(value=self.tabs.tab(0,"text"))
-        ttk.Label(self.navigation,text="Section").pack(side="left")
-        nav=ttk.Combobox(self.navigation,textvariable=self.section,values=[self.tabs.tab(t,"text") for t in self.tabs.tabs()],state="readonly",width=34)
-        nav.pack(side="left",padx=6)
-        nav.bind("<<ComboboxSelected>>",lambda e:self.tabs.select(nav.current()))
-        self.tabs.bind("<<NotebookTabChanged>>",lambda e:self.section.set(self.tabs.tab(self.tabs.select(),"text")))
-        self.status=tk.StringVar(value="Development preview: full original CCOC feature parity is pending.")
-        ttk.Label(self,textvariable=self.status,wraplength=900).pack(fill="x",padx=12,pady=(0,10))
+        self.workspace.finish(self.save_file,self.load_file)
+        self.status=tk.StringVar(value="Development preview  |  Matrix expanded rules  |  Local project files")
+        ttk.Label(self.workspace.main,textvariable=self.status,style="Muted.TLabel",wraplength=900,padding=(0,6)).pack(fill="x")
 
     def deck_tab(self):
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Custom order")
+        tab=self.workspace.page("Custom order")
         self.vars={}
-        self.vars['stock_model']=tk.StringVar(value='')
-        specs=[("name","Deck name","Untitled"),("mpcp","MPCP",8),("bod","Bod",6),("evasion","Evasion",6),("masking","Masking",6),("sensor","Sensor",6),("active","Active memory (Mp)",1000),("storage","Storage memory (Mp)",1500),("io","I/O speed",480),("hardening","Hardening",4),("response","Response Increase",2),("extra_ports","Additional FUPs",0),("cable_cost","Cable and spooler cost",53)]
-        for i,(key,label,default) in enumerate(specs):
-            col=(i//7)*2
-            row=i%7
-            self.vars[key]=tk.StringVar(value=str(default))
-            ttk.Label(tab,text=label).grid(row=row,column=col,sticky="w",padx=5,pady=5)
-            ttk.Entry(tab,textvariable=self.vars[key],width=18).grid(row=row,column=col+1,sticky="ew",padx=5)
-        for i,(key,label,default) in enumerate([("hot","Hot ASIST",True),("iccm","ICCM",True),("reality_filter","Reality filter",False),("ras","RAS override",True),("sass","SASS",False)]):
+        self.vars["stock_model"]=tk.StringVar(value="")
+        self.metrics={k:tk.StringVar(value="—") for k in ("total","hardware","software","other")}
+        cards=ttk.Frame(tab)
+        cards.grid(row=0,column=0,columnspan=2,sticky="ew",pady=(0,15))
+        for i,(key,label) in enumerate((("total","PROJECT TOTAL"),("hardware","HARDWARE"),("software","BUILT-IN SOFTWARE"),("other","OTHER / INVENTORY"))):
+            cards.columnconfigure(i,weight=1,uniform="metrics")
+            card=ttk.Frame(cards,style="Panel.TFrame",padding=(14,11))
+            card.grid(row=0,column=i,sticky="nsew",padx=(0,8 if i<3 else 0))
+            ttk.Label(card,text=label,style="MetricName.TLabel").pack(anchor="w")
+            ttk.Label(card,textvariable=self.metrics[key],style="Metric.TLabel").pack(anchor="w",pady=(4,0))
+        identity=ttk.Frame(tab)
+        identity.grid(row=1,column=0,columnspan=2,sticky="ew",pady=(0,10))
+        self.vars["name"]=tk.StringVar(value="Untitled")
+        ttk.Label(identity,text="Deck name").pack(side="left",padx=(0,10))
+        ttk.Entry(identity,textvariable=self.vars["name"],width=30).pack(side="left",fill="x",expand=True)
+        ttk.Label(identity,textvariable=self.vars["stock_model"],style="Muted.TLabel").pack(side="left",padx=10)
+        ttk.Button(identity,text="Convert to custom",command=self.convert_stock).pack(side="right")
+        groups=(
+            ("Persona & core",(("mpcp","MPCP",8),("bod","Bod",6),("evasion","Evasion",6),("masking","Masking",6),("sensor","Sensor",6))),
+            ("Memory & hardware",(("active","Active memory (Mp)",1000),("storage","Storage memory (Mp)",1500),("io","I/O speed",480),("hardening","Hardening",4),("response","Response Increase",2),("extra_ports","Additional FUPs",0),("cable_cost","Cable and spooler cost",53)))
+        )
+        for i,(title,specs) in enumerate(groups):
+            panel=ttk.LabelFrame(tab,text=title,padding=(13,10))
+            panel.grid(row=2,column=i,sticky="nsew",padx=(0,8) if i==0 else (8,0),pady=(0,12))
+            panel.columnconfigure(1,weight=1)
+            for row,(key,label,default) in enumerate(specs):
+                self.vars[key]=tk.StringVar(value=str(default))
+                ttk.Label(panel,text=label).grid(row=row,column=0,sticky="w",padx=(0,15),pady=3)
+                ttk.Entry(panel,textvariable=self.vars[key],width=12).grid(row=row,column=1,sticky="ew",pady=3)
+        features=ttk.LabelFrame(tab,text="Installed features",padding=(10,8))
+        features.grid(row=3,column=0,columnspan=2,sticky="ew",pady=(0,12))
+        for i,(key,label,default) in enumerate((("hot","Hot ASIST",True),("iccm","ICCM",True),("reality_filter","Reality filter",False),("ras","RAS override",True),("sass","SASS",False))):
             self.vars[key]=tk.BooleanVar(value=default)
-            ttk.Checkbutton(tab,text=label,variable=self.vars[key]).grid(row=7+i//2,column=(i%2)*2,columnspan=2,sticky="w",pady=4)
+            ttk.Checkbutton(features,text=label,variable=self.vars[key]).pack(side="left",padx=6)
         buttons=ttk.Frame(tab)
-        buttons.grid(row=10,column=0,columnspan=4,sticky="ew",pady=12)
-        for label,command in [("Calculate",self.calculate),("Save",self.save_file),("Load",self.load_file),("Inspect legacy XML",self.inspect),("Import legacy deck",self.import_legacy),("Export sheet",self.export)]:
-            ttk.Button(buttons,text=label,command=command).pack(side="left",padx=3)
-        ttk.Label(tab,textvariable=self.vars["stock_model"]).grid(row=11,column=0,columnspan=3,sticky="w")
-        ttk.Button(tab,text="Convert to custom",command=self.convert_stock).grid(row=11,column=3,sticky="e")
-        self.result=tk.Text(tab,height=13,wrap="word")
-        self.result.grid(row=12,column=0,columnspan=4,sticky="nsew")
-        for i in (1,3): tab.columnconfigure(i,weight=1)
-        tab.rowconfigure(12,weight=1)
+        buttons.grid(row=4,column=0,columnspan=2,sticky="ew",pady=(0,10))
+        for label,command in (("Calculate",self.calculate),("Inspect XML",self.inspect),("Import legacy deck",self.import_legacy),("Export sheet",self.export)):
+            ttk.Button(buttons,text=label,command=command,style="Primary.TButton" if label=="Calculate" else "TButton").pack(side="left",padx=(0,7))
+        ttk.Label(tab,text="Configuration report",style="Eyebrow.TLabel").grid(row=5,column=0,columnspan=2,sticky="w",pady=(3,6))
+        self.result=tk.Text(tab,height=12,wrap="word")
+        self.result.grid(row=6,column=0,columnspan=2,sticky="nsew")
+        tab.columnconfigure(0,weight=1,uniform="deck")
+        tab.columnconfigure(1,weight=1,uniform="deck")
+        tab.rowconfigure(6,weight=1)
         self.calculate()
 
     def convert_stock(self):
@@ -119,8 +135,18 @@ class App(tk.Tk):
         self.result.configure(state="disabled")
 
     def calculate(self):
-        try: self.show_result(deck_sheet(*self.current())+'\n\n'+summary(self.project()))
-        except (ValueError,TypeError,KeyError,ArithmeticError) as e: self.show_result("Invalid configuration: "+str(e))
+        try:
+            project=self.project()
+            quote=project.deck.calculate()
+            total=project.totals().total
+            values={"total":total,"hardware":quote.hardware,"software":quote.software,
+                    "other":total-quote.hardware-quote.software}
+            for k,v in values.items():
+                self.metrics[k].set(f"¥{v:,.0f}" if v==v.to_integral_value() else f"¥{v:,.2f}")
+            self.show_result(deck_sheet(project.name,project.deck)+'\n\n'+summary(project))
+        except (ValueError,TypeError,KeyError,ArithmeticError) as e:
+            for v in self.metrics.values():v.set("—")
+            self.show_result("Invalid configuration: "+str(e))
 
     def save_file(self):
         path=filedialog.asksaveasfilename(defaultextension=".json",filetypes=[("CCOC-v2 project","*.json")])
@@ -206,8 +232,7 @@ class App(tk.Tk):
         self.refresh_archives()
 
     def legacy_archive_tab(self):
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Legacy archives")
+        tab=self.workspace.page("Legacy archives")
         ttk.Label(tab,text="Retain complete original CCOC XML inside your native project. Unsupported records and metadata are preserved byte-for-byte. Restore copies without modifying the originals.",wraplength=740).pack(anchor="w",pady=5)
         self.archive_list=tk.Listbox(tab,exportselection=False)
         self.archive_list.pack(fill="both",expand=True,pady=5)
@@ -241,8 +266,7 @@ class App(tk.Tk):
                 self.archive_list.insert("end",f"{a.name} | SHA-256 {a.digest}")
 
     def inventory_tab(self):
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Inventory")
+        tab=self.workspace.page("Inventory")
         form=ttk.Frame(tab)
         form.pack(fill="x")
         name=tk.StringVar(value="Browse")
@@ -375,8 +399,7 @@ class App(tk.Tk):
         self.calculate()
 
     def stock_tab(self):
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Stock decks")
+        tab=self.workspace.page("Stock decks")
         cols=("name","mpcp","hardening","active","storage","io","response","price","availability")
         tree=ttk.Treeview(tab,columns=cols,show="headings")
         for key in cols:
@@ -403,8 +426,7 @@ class App(tk.Tk):
 
     def equipment_tab(self):
         from rules.build_plan import ENCODERS
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Equipment")
+        tab=self.workspace.page("Equipment")
         name=tk.StringVar(value="Keyboard")
         rating=tk.StringVar(value="0")
         price=tk.StringVar(value="")
@@ -419,7 +441,7 @@ class App(tk.Tk):
                 q=CATALOG[name.get()].market(int(rating.get()),price.get() or None)
                 out.set(f"{q.price:,.2f} nuyen | Availability {q.availability} | Street Index {q.street_index if q.street_index is not None else 'N/A'} | {q.legality}")
             except (ValueError,ArithmeticError,KeyError) as e: out.set(str(e))
-        ttk.Button(tab,text="Market quote",command=compute).grid(row=3,column=1,sticky="w",pady=5)
+        ttk.Button(tab,text="Market quote",style="Primary.TButton",command=compute).grid(row=3,column=1,sticky="w",pady=5)
         ttk.Label(tab,textvariable=out,wraplength=720).grid(row=4,column=0,columnspan=2,sticky="w",pady=6)
         ttk.Label(tab,text="Optical chip encoders (blank OMC: 5 nuyen per Mp)").grid(row=5,column=0,columnspan=2,sticky="w",pady=(12,4))
         cols=("model","rating","price","availability","index")
@@ -435,8 +457,7 @@ class App(tk.Tk):
         compute()
 
     def hardware_tab(self):
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Interfaces")
+        tab=self.workspace.page("Interfaces")
         kind=tk.StringVar(value="radio")
         ttk.Label(tab,text="Hardware").grid(row=0,column=0,sticky="w")
         ttk.Combobox(tab,textvariable=kind,values=("cellular","laser","microwave","radio","satellite","maser","signal amplifier"),state="readonly",width=25).grid(row=0,column=1,sticky="w")
@@ -499,8 +520,7 @@ class App(tk.Tk):
 
     def assembly_tab(self):
         from rules.assembly import cranial,software_acquisition,custom_order_adjustment
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Assembly / C2")
+        tab=self.workspace.page("Assembly / C2")
         kind=tk.StringVar(value="Active memory")
         rating=tk.StringVar(value="250")
         price=tk.StringVar(value="0")
@@ -515,7 +535,7 @@ class App(tk.Tk):
                 c=cranial(kind.get(),int(rating.get()),price.get())
                 out.set(f"Essence: {c.essence} | Cost: {c.cost:,.2f} nuyen\nAvailability: {c.availability} | Street Index: {c.street_index} | Legality: {c.legality}")
             except (ValueError,ArithmeticError) as e: out.set(str(e))
-        ttk.Button(tab,text="Calculate C2 component",command=calc).grid(row=3,column=1,sticky="w",pady=6)
+        ttk.Button(tab,text="Calculate C2 component",style="Primary.TButton",command=calc).grid(row=3,column=1,sticky="w",pady=6)
         ttk.Label(tab,textvariable=out,wraplength=700).grid(row=4,column=0,columnspan=2,sticky="w",pady=8)
         ttk.Separator(tab).grid(row=5,column=0,columnspan=2,sticky="ew",pady=12)
         pr=tk.StringVar(value="6")
@@ -532,15 +552,14 @@ class App(tk.Tk):
                 q=software_acquisition(int(pr.get()),int(mult.get()),mode.get())
                 pout.set(f"Purchased software: {q.software_cost:,.2f} nuyen | Cook required: {'Yes' if q.cook_required else 'No'}")
             except (ValueError,ArithmeticError) as e: pout.set(str(e))
-        ttk.Button(tab,text="Calculate acquisition",command=purchase).grid(row=9,column=1,sticky="w",pady=8)
+        ttk.Button(tab,text="Calculate acquisition",style="Primary.TButton",command=purchase).grid(row=9,column=1,sticky="w",pady=8)
         ttk.Label(tab,textvariable=pout,wraplength=700).grid(row=10,column=0,columnspan=2,sticky="w")
         calc()
         purchase()
 
     def deck_build_tab(self):
         from rules.deck_build import estimate
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Deck build")
+        tab=self.workspace.page("Deck build")
         vals={}
         specs=(("active","Active-memory chip cost","5000"),("storage","Storage-memory chip cost","7500"),("memory","Computer memory (Mp)","4096"),("encoder","Encoder rating","4"),("skill","Computer B/R skill","6"),("icon","Icon rating","1"),("overrides","Acquisition overrides: Component=mode; …",""))
         for row,(key,label,value) in enumerate(specs):
@@ -574,13 +593,12 @@ class App(tk.Tk):
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
-        ttk.Button(tab,text="Estimate current deck",command=calculate).grid(row=9,column=1,sticky="w",pady=5)
+        ttk.Button(tab,text="Estimate current deck",style="Primary.TButton",command=calculate).grid(row=9,column=1,sticky="w",pady=5)
         calculate()
 
     def implant_tab(self):
         from rules.implant import cranial_deck,cyberlimb_deck
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Implanted decks")
+        tab=self.workspace.page("Implanted decks")
         kind=tk.StringVar(value="Cranial")
         icon=tk.StringVar(value="0")
         storage=tk.StringVar(value="0")
@@ -610,15 +628,14 @@ class App(tk.Tk):
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
-        ttk.Button(tab,text="Calculate implant",command=compute).grid(row=4,column=1,sticky="w",pady=4)
+        ttk.Button(tab,text="Calculate implant",style="Primary.TButton",command=compute).grid(row=4,column=1,sticky="w",pady=4)
         compute()
 
     def construction_tab(self):
         from rules import construction as c
         from rules.build_plan import plan_component
         from rules.assembly import salvage
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Construction tasks")
+        tab=self.workspace.page("Construction tasks")
         name=tk.StringVar(value="MPCP")
         mpcp=tk.StringVar(value="8")
         rating=tk.StringVar(value="4")
@@ -689,14 +706,13 @@ class App(tk.Tk):
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
-        ttk.Button(tab,text="Calculate task",command=compute).grid(row=6,column=1,sticky="w",pady=8)
+        ttk.Button(tab,text="Calculate task",style="Primary.TButton",command=compute).grid(row=6,column=1,sticky="w",pady=8)
         compute()
 
     def design_tab(self):
         from rules.options import allowed_options
         from rules.program_design import design_utility,plan,programming_task
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Utility design")
+        tab=self.workspace.page("Utility design")
         name=tk.StringVar(value="Attack-M")
         ttk.Label(tab,text="Utility").grid(row=0,column=0,sticky="w")
         selector=ttk.Combobox(tab,textvariable=name,values=sorted(UTILITIES),state="readonly")
@@ -738,14 +754,13 @@ class App(tk.Tk):
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
-        ttk.Button(tab,text="Calculate design",command=compute).grid(row=9,column=1,sticky="w",pady=8)
+        ttk.Button(tab,text="Calculate design",style="Primary.TButton",command=compute).grid(row=9,column=1,sticky="w",pady=8)
         compute()
 
     def programming_tools_tab(self):
         from rules.programming_tools import suite,application,command_set,TeamMember,team_task
         from rules.program_design import design_utility,plan,programming_task
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Programming tools")
+        tab=self.workspace.page("Programming tools")
         mode=tk.StringVar(value="Programming suite")
         ttk.Label(tab,text="Calculator").grid(row=0,column=0,sticky="w")
         ttk.Combobox(tab,textvariable=mode,values=("Programming suite","Application","Command set","Team programming"),state="readonly",width=25).grid(row=0,column=1,sticky="w")
@@ -785,13 +800,12 @@ class App(tk.Tk):
                         result+="\nSelf-coder doing more than half the work reduces the finished program rating by 1."
             except (ValueError,KeyError,TypeError,ArithmeticError) as e: result=str(e)
             out.configure(state="normal");out.delete("1.0","end");out.insert("1.0",result);out.configure(state="disabled")
-        ttk.Button(tab,text="Calculate",command=compute).grid(row=9,column=1,sticky="w",pady=5)
+        ttk.Button(tab,text="Calculate",style="Primary.TButton",command=compute).grid(row=9,column=1,sticky="w",pady=5)
         compute()
 
     def frame_tab(self):
         from rules.frame_project import FrameProject,parse_options,parse_payload,format_options,format_payload,save,load
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Frames / agents")
+        tab=self.workspace.page("Frames / agents")
         kind=tk.StringVar(value="Agent")
         ttk.Label(tab,text="Type").grid(row=0,column=0,sticky="w")
         ttk.Combobox(tab,textvariable=kind,values=("Dumb","Smart","Agent","IC construct"),state="readonly").grid(row=0,column=1,sticky="w",pady=3)
@@ -845,15 +859,14 @@ class App(tk.Tk):
             except (ValueError,KeyError,TypeError,OSError) as e: messagebox.showerror("Frame project",str(e))
         buttons=ttk.Frame(tab)
         buttons.grid(row=12,column=0,columnspan=2,sticky="w",pady=3)
-        ttk.Button(buttons,text="Calculate frame",command=compute).pack(side="left")
+        ttk.Button(buttons,text="Calculate frame",style="Primary.TButton",command=compute).pack(side="left")
         ttk.Button(buttons,text="Save",command=save_design).pack(side="left",padx=4)
         ttk.Button(buttons,text="Load",command=load_design).pack(side="left")
         compute()
 
     def ic_tab(self):
         from rules.ic_design import design_ic
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="IC design")
+        tab=self.workspace.page("IC design")
         name=tk.StringVar(value="Killer")
         rating=tk.StringVar(value="6")
         options=tk.StringVar(value="Optimization")
@@ -874,7 +887,7 @@ class App(tk.Tk):
                 q=design_ic(name.get(),int(rating.get()),opts)
                 out.set(f"Actual size: {q.actual_mp} Mp\nDesign size: {q.design_mp} Mp\nBase programming: {q.design_mp} days\nPrice (source and object code): {q.price:,} nuyen\nAvailability: {q.availability}/{q.days} days")
             except (ValueError,KeyError) as e: out.set(str(e))
-        ttk.Button(tab,text="Calculate IC",command=calculate).grid(row=3,column=1,sticky="w",pady=8)
+        ttk.Button(tab,text="Calculate IC",style="Primary.TButton",command=calculate).grid(row=3,column=1,sticky="w",pady=8)
         ttk.Label(tab,textvariable=out,justify="left").grid(row=4,column=0,columnspan=2,sticky="w",pady=8)
         ttk.Label(tab,text="Options: Armor, Cascading IC, Expert Defense, Expert Offense, Optimization, Party Cluster, Sensitive, Shield, Shift, Trap. Expert options require a rating; Trap requires a linked-program count.",wraplength=700).grid(row=5,column=0,columnspan=2,sticky="w")
         tab.columnconfigure(1,weight=1)
@@ -883,8 +896,7 @@ class App(tk.Tk):
     def upgrade_tab(self):
         from rules.upgrades import software_upgrade_days
         from rules.construction import incompatible_after_mpcp_change
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Upgrades")
+        tab=self.workspace.page("Upgrades")
         old=tk.StringVar(value="100")
         new=tk.StringVar(value="200")
         source=tk.BooleanVar(value=True)
@@ -898,7 +910,7 @@ class App(tk.Tk):
                 days=software_upgrade_days(int(old.get()),int(new.get()),source.get())
                 out.set(f"Base programming labor: {float(days):g} days ({float(days*8):g} hours).")
             except ValueError as e: out.set(str(e))
-        ttk.Button(tab,text="Calculate program upgrade",command=calculate).grid(row=3,column=1,sticky="w",pady=8)
+        ttk.Button(tab,text="Calculate program upgrade",style="Primary.TButton",command=calculate).grid(row=3,column=1,sticky="w",pady=8)
         ttk.Label(tab,textvariable=out).grid(row=4,column=0,columnspan=2,sticky="w")
         ttk.Separator(tab).grid(row=5,column=0,columnspan=2,sticky="ew",pady=12)
         a=tk.StringVar(value="8")
@@ -919,8 +931,7 @@ class App(tk.Tk):
 
     def character_tab(self):
         from rules.character import Character,Skill,SKILLS,save,load
-        tab=ttk.Frame(self.tabs,padding=10)
-        self.tabs.add(tab,text="Character")
+        tab=self.workspace.page("Character")
         header=ttk.Frame(tab)
         header.pack(fill="x")
         name=tk.StringVar(value="Unnamed")
@@ -980,8 +991,7 @@ class App(tk.Tk):
     def roll_tab(self):
         from rules.character import SKILLS,tool_bonus
         from rules.dice import success_test,task_time
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Dice / tasks")
+        tab=self.workspace.page("Dice / tasks")
         chosen=tk.StringVar(value="Computer B/R")
         ttk.Label(tab,text="Character skill").grid(row=0,column=0,sticky="w")
         ttk.Combobox(tab,textvariable=chosen,values=SKILLS,state="readonly",width=35).grid(row=0,column=1,sticky="w")
@@ -1022,11 +1032,10 @@ class App(tk.Tk):
             out.insert("end",result+"\n\n")
             out.see("end")
             out.configure(state="disabled")
-        ttk.Button(tab,text="Roll success test",command=roll).grid(row=10,column=1,sticky="w",pady=5)
+        ttk.Button(tab,text="Roll success test",style="Primary.TButton",command=roll).grid(row=10,column=1,sticky="w",pady=5)
 
     def program_tab(self):
-        tab=ttk.Frame(self.tabs,padding=12)
-        self.tabs.add(tab,text="Program calculator")
+        tab=self.workspace.page("Program calculator")
         catalog={**UTILITIES,**WORMS,**MULTIPLIERS}
         name=tk.StringVar(value="Browse")
         rating=tk.StringVar(value="6")
@@ -1047,7 +1056,7 @@ class App(tk.Tk):
                 # IC/frames can have separate pricing rules. Only quote verified utility/worm market prices.
                 out.set(f"{n}\nBase size: {q.size} Mp"+(f"\nPrice: {q.price:,} nuyen\nAvailability: {q.availability}/{q.days} days\nStreet Index: {q.street_index}" if n in UTILITIES or n in WORMS else "\nIC market pricing not implemented."))
             except (ValueError,KeyError) as e: out.set(str(e))
-        ttk.Button(tab,text="Calculate",command=compute).grid(row=2,column=1,sticky="w",pady=10)
+        ttk.Button(tab,text="Calculate",style="Primary.TButton",command=compute).grid(row=2,column=1,sticky="w",pady=10)
         ttk.Label(tab,textvariable=out,justify="left").grid(row=3,column=0,columnspan=2,sticky="w",pady=12)
         compute()
 
