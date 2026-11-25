@@ -11,7 +11,7 @@ PALETTE={
 GROUPS=(
     ("CYBERDECKS",("Custom order","Stock decks","Inventory","Interfaces","Implanted decks")),
     ("CONSTRUCTION",("Deck build","Construction tasks","Assembly / C2","Upgrades","Equipment")),
-    ("SOFTWARE",("Program calculator","Utility design","Programming tools","Frames / agents","IC design")),
+    ("SOFTWARE",("Program calculator","Utility design","Programming tools","Software quality","Frames / agents","IC design")),
     ("CHARACTER & DATA",("Character","Dice / tasks","Legacy archives"))
 )
 TITLES={
@@ -28,6 +28,7 @@ TITLES={
     "Program calculator":("Program catalog","Review base program sizes, prices and availability."),
     "Utility design":("Utility design","Configure options, design size and programming tests."),
     "Programming tools":("Programming tools","Plan suites, applications, command sets and team programming."),
+    "Software quality":("Software quality and debugging","Resolve optional bug checks, debugging and program verification."),
     "Frames / agents":("Frames, agents and constructs","Allocate core attributes, payload and options."),
     "IC design":("Intrusion countermeasures","Design fictional IC with applicable options."),
     "Character":("Character profile","Manage skills, tools and programming resources."),
