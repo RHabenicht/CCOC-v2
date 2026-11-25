@@ -31,6 +31,7 @@ class App(tk.Tk):
         self.inventory_tab()
         self.stock_tab()
         self.construction_tab()
+        self.deck_build_tab()
         self.assembly_tab()
         self.program_tab()
         self.design_tab()
@@ -295,6 +296,46 @@ class App(tk.Tk):
         ttk.Label(tab,textvariable=pout,wraplength=700).grid(row=10,column=0,columnspan=2,sticky="w")
         calc()
         purchase()
+
+    def deck_build_tab(self):
+        from rules.deck_build import estimate
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Deck build")
+        vals={}
+        specs=(("active","Active-memory chip cost","5000"),("storage","Storage-memory chip cost","7500"),("memory","Computer memory (Mp)","4096"),("encoder","Encoder rating","4"),("skill","Computer B/R skill","6"),("icon","Icon rating","1"),("overrides","Acquisition overrides: Component=mode; …",""))
+        for row,(key,label,value) in enumerate(specs):
+            vals[key]=tk.StringVar(value=value)
+            ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w",pady=3)
+            ttk.Entry(tab,textvariable=vals[key],width=45 if key=="overrides" else 12).grid(row=row,column=1,sticky="w")
+        mode=tk.StringVar(value="self")
+        ttk.Label(tab,text="Default software acquisition").grid(row=7,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=mode,values=("self","object","precooked"),state="readonly",width=14).grid(row=7,column=1,sticky="w")
+        ttk.Label(tab,text="Uses the current Custom order deck. Enter actual or already-owned memory chip costs. Tools and peripheral inventory are separate.",wraplength=720).grid(row=8,column=0,columnspan=2,sticky="w",pady=5)
+        out=tk.Text(tab,wrap="word",height=12)
+        out.grid(row=10,column=0,columnspan=2,sticky="nsew")
+        tab.rowconfigure(10,weight=1)
+        tab.columnconfigure(1,weight=1)
+        def calculate():
+            try:
+                n=lambda k:int(vals[k].get())
+                overrides={}
+                for item in vals["overrides"].get().split(";"):
+                    if item.strip():
+                        key,value=item.split("=",1)
+                        overrides[key.strip()]=value.strip()
+                name,d=self.current()
+                p=estimate(d,n("active"),n("storage"),n("memory"),n("encoder"),n("skill"),mode.get(),n("icon"),overrides)
+                result=f"{name}: {p.cash_cost:,.2f} nuyen | {p.base_hours} base labor hours\nCustom-order comparison: {d.calculate().total:,.2f} nuyen\n"
+                for component in p.components:
+                    result+=f"\n{component.name}: {component.cost:,.2f} nuyen / {component.base_hours} hours"
+                result+="\n\nBase labor assumes serial work; success reductions, existing tools, inventory and casing are separate."
+            except (ValueError,TypeError,KeyError,ArithmeticError) as e: result=str(e)
+            out.configure(state="normal")
+            out.delete("1.0","end")
+            out.insert("1.0",result)
+            out.configure(state="disabled")
+        ttk.Button(tab,text="Estimate current deck",command=calculate).grid(row=9,column=1,sticky="w",pady=5)
+        calculate()
 
     def construction_tab(self):
         from rules import construction as c
