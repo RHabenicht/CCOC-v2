@@ -1,33 +1,45 @@
 # CCOC-v2
 
-Update of Cybercat's Cyberdecks Online Catalog for Shadowrun Third Edition, targeting Windows 10/11.
+Cybercat's Cyberdecks Online Catalog, updated for Shadowrun Third Edition and the Matrix sourcebook. Windows 10/11 (x64).
 
 **Updated and maintained by RHabenicht.**
 
-## Upstream
+## Original project
 
 Original developers: cgrushko and venndigram. Original project: https://sourceforge.net/projects/ccoc/ .
-The original 1.61 archive has been imported under `upstream/1.61`, preserving its MPL 1.1 license and notices. The Python rules and desktop preview are a separate implementation.
 
-## Run the development preview
+The original 1.61 source and MPL 1.1 license notices are preserved in `upstream/1.61`. The current desktop and rules modules are a separate implementation.
 
-Install Python 3.12 with Tk support. From the repository root:
+## Current development preview
+
+- Dark, grouped-sidebar desktop interface with project cost summaries.
+- Custom, stock and legal low-end cyberterminal configurations.
+- Program, accessory and transmission hardware inventories with separate active and storage memory accounting.
+- Component and whole-deck build estimates, optical chip encoding, cranial and cyberlimb quotes, salvage and upgrades.
+- Utility, IC, worm, frame, agent and construct calculations, program options, programming suites and team programming.
+- Character profiles, success tests, optional software quality and debugging tools.
+- Native JSON files, text reports, partial legacy XML conversion and lossless archival of original XML.
+
+Windows packages are available from successful installer builds in [Actions](https://github.com/RHabenicht/CCOC-v2/actions). Preview artifacts are retained for one day. They are not final releases or digitally signed installers.
+
+## Run from source
+
+Install Python 3.12 with Tk support, then run from the repository root:
 
 ```sh
 python app.py
 python -m unittest discover -s tests -v
 ```
 
-Current preview includes standard custom-order pricing, stock decks, individual hardware construction tasks, C2 component pricing, utility sizing and option calculations, programming plans, base frame/agent/IC construct sizing, integrated utility and accessory inventory, JSON project save/load, text export and partial legacy XML conversion.
+The Windows packaging workflow freezes the application with PyInstaller, creates a per-user installer using Inno Setup, and verifies installation, startup and uninstallation.
 
-The native version-2 project format includes deck inventory. Version-1 projects remain readable.
+## Rules and data
 
-## Rules sources
+Sources: Shadowrun, Third Edition; Matrix (FanPro 7909). Published rule conflicts and implementation conventions are documented in the relevant modules. Rulebook PDFs are not distributed.
 
-Shadowrun, Third Edition; Matrix (FanPro 7909). The rules engine uses Matrix expanded rules. Published table/example conflicts are documented in source comments and tests. No rulebook PDFs are distributed.
+Native project version 2 preserves hardware, program and accessory records plus original XML archives; version 1 remains readable. Legacy migration is deliberately conservative: unsupported records are identified rather than silently reinterpreted.
 
-## Remaining before release
+## Release status
 
-Full legacy parity, complete equipment and legal-terminal catalogs, integrated from-scratch and partial construction project workflows, optical chip encoding, remaining program/core options and upgrades, complete legacy data conversion, GUI and Windows installer testing. Do not treat this development preview as a finished release.
+Development preview. Remaining work includes full rules and legacy feature-parity auditing, additional original-format migration, and user acceptance testing on Windows 10/11. The application does not claim full original-format compatibility.
 
-Original CCOC 1.61 licensing is retained in the upstream directory.
