@@ -21,6 +21,7 @@ class App(tk.Tk):
         self.tabs.pack(fill="both",expand=True,padx=12,pady=12)
         self.deck_tab()
         self.stock_tab()
+        self.construction_tab()
         self.program_tab()
         self.status=tk.StringVar(value="Development preview: full original CCOC feature parity is pending.")
         ttk.Label(self,textvariable=self.status,wraplength=900).pack(fill="x",padx=12,pady=(0,10))
@@ -111,6 +112,51 @@ class App(tk.Tk):
         for d in STOCK:
             tree.insert("","end",values=(d.name,d.mpcp,d.hardening,d.active,d.storage,d.io,d.response,f"{d.price:,}",f"{d.availability}/{d.availability_days}d"))
         tree.pack(fill="both",expand=True)
+
+    def construction_tab(self):
+        from rules import construction as c
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Construction tasks")
+        name=tk.StringVar(value="MPCP")
+        mpcp=tk.StringVar(value="8")
+        rating=tk.StringVar(value="4")
+        cost=tk.StringVar(value="0")
+        choices=("MPCP","Bod","Evasion","Masking","Masking with SASS","Sensor","Hot ASIST","Cold ASIST","Hardening","ICCM","Icon","I/O","FUP","RAS override","Reality filter","Response Increase","Active memory","Storage memory","Matrix interface","Maser interface","Signal amplifier","Cellular interface","Radio interface","Laser interface","Microwave interface","Satellite interface")
+        ttk.Label(tab,text="Component").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(tab,values=choices,textvariable=name,state="readonly",width=28).grid(row=0,column=1,pady=5,sticky="w")
+        dish=tk.StringVar(value="0")
+        for i,(label,var) in enumerate((("Deck MPCP",mpcp),("Component rating / Mp / I/O",rating),("Device, OMC, or cable cost",cost),("Dish cost (if needed)",dish)),1):
+            ttk.Label(tab,text=label).grid(row=i,column=0,sticky="w")
+            ttk.Entry(tab,textvariable=var).grid(row=i,column=1,pady=5,sticky="w")
+        out=tk.Text(tab,wrap="word",height=14)
+        out.grid(row=6,column=0,columnspan=2,sticky="nsew")
+        tab.rowconfigure(6,weight=1)
+        tab.columnconfigure(1,weight=1)
+        def compute():
+            try:
+                n=name.get(); m=int(mpcp.get()); r=int(rating.get()); price=int(cost.get())
+                if n in ("Bod","Evasion","Masking","Masking with SASS","Sensor"):
+                    t=c.persona_chip("Masking" if n=="Masking with SASS" else n,r,n=="Masking with SASS")
+                elif n in ("Active memory","Storage memory"):
+                    t=c.memory(r,price,n=="Active memory")
+                elif n in ("Cellular interface","Radio interface","Laser interface","Microwave interface","Satellite interface"):
+                    t=c.wireless(m,n.split()[0].lower(),r,price,int(dish.get()))
+                else:
+                    t={"MPCP":lambda:c.mpcp(m),"Hot ASIST":lambda:c.asist(m),"Cold ASIST":lambda:c.asist(m,False),
+                       "Hardening":lambda:c.hardening(m,r),"ICCM":lambda:c.iccm(m),"Icon":lambda:c.icon(m,r),
+                       "I/O":lambda:c.io_module(m,r),"FUP":c.port,"RAS override":lambda:c.ras_override(m),
+                       "Reality filter":lambda:c.reality_filter(m),"Response Increase":lambda:c.response_increase(m,r),
+                       "Matrix interface":lambda:c.matrix_interface(price),"Maser interface":lambda:c.maser(m),
+                       "Signal amplifier":lambda:c.signal_amplifier(r,price)}[n]()
+                result="\n".join(f"{k.replace('_',' ').title()}: {v}" for k,v in asdict(t).items())
+                result+="\n\nParts only; software, chip costs and time reductions are not yet totaled."
+            except (ValueError,TypeError,KeyError) as e: result=str(e)
+            out.configure(state="normal")
+            out.delete("1.0","end")
+            out.insert("1.0",result)
+            out.configure(state="disabled")
+        ttk.Button(tab,text="Calculate task",command=compute).grid(row=5,column=1,sticky="w",pady=8)
+        compute()
 
     def program_tab(self):
         tab=ttk.Frame(self.tabs,padding=12)
