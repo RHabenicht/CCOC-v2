@@ -45,7 +45,10 @@ def design_utility(name,rating,options=()):
             raise ValueError("Unrated option supplied with a rating")
         deltas.append(option(n,r))
     effective=max(1,rating+sum(o.design_rating_delta for o in deltas))
-    actual=design=Fraction(effective**2*multiplier)
+    design=Fraction(effective**2*multiplier)
+    # Squeeze adds one to design rating only (p. 85).
+    actual_rating=max(1,rating+sum(o.design_rating_delta for o,(n,_) in zip(deltas,options) if n!='Squeeze'))
+    actual=Fraction(actual_rating**2*multiplier)
     for o in deltas:
         actual*=o.actual_size_factor
         design*=o.design_size_factor
