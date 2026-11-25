@@ -3,6 +3,9 @@ Published example on p. 66 contains a discrepancy for Response Increase
 versus the table on p. 170. The table rule is used here (rating times two).
 """
 from dataclasses import dataclass
+
+# Matrix p. 170; 10+ shares the last bracket.
+SOFTWARE_MULTIPLIERS = {1:10,2:25,3:60,4:65,5:70,6:90,7:100,8:110,9:120,10:140}
 from rules.persona import Persona
 from rules.pricing import Component, quote, cold_asist_rating
 from rules.peripherals import active_memory, storage_memory, io_speed, ras_override, additional_ports, wired_interface
@@ -22,12 +25,14 @@ class CustomDeck:
     extra_ports: int = 0
     cable_cost: int = 0
 
-    def calculate(self, software_multiplier):
+    def calculate(self, software_multiplier=None):
         p=self.persona
         errors=p.errors()
         if errors:
             raise ValueError("; ".join(errors))
         m=p.mpcp
+        if software_multiplier is None:
+            software_multiplier=SOFTWARE_MULTIPLIERS[min(m,10)]
         if any(type(x) is not int or x<0 for x in (self.hardening,self.response,self.extra_ports)):
             raise ValueError("Invalid component rating")
         if self.response>m//4 or self.extra_ports>m:
