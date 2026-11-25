@@ -64,7 +64,7 @@ class Plan:
     memory_mp:int
 
 def plan(d):
-    rating_modifier=-1 if 5<=d.rating<=9 else 0
+    rating_modifier=-1 if 5<=d.rating<=9 else 1 if d.rating>=10 else 0
     return Plan(max(2,4+rating_modifier+len(d.options)),
         (d.rating+len(d.options))*d.multiplier,d.design_mp//10)
 
