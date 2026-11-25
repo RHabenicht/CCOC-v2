@@ -35,6 +35,8 @@ class App(tk.Tk):
         self.program_tab()
         self.design_tab()
         self.frame_tab()
+        self.ic_tab()
+        self.upgrade_tab()
         self.status=tk.StringVar(value="Development preview: full original CCOC feature parity is pending.")
         ttk.Label(self,textvariable=self.status,wraplength=900).pack(fill="x",padx=12,pady=(0,10))
 
@@ -457,6 +459,73 @@ class App(tk.Tk):
         ttk.Button(tab,text="Calculate frame",command=compute).grid(row=10,column=1,sticky="w",pady=5)
         compute()
 
+    def ic_tab(self):
+        from rules.ic_design import design_ic
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="IC design")
+        name=tk.StringVar(value="Killer")
+        rating=tk.StringVar(value="6")
+        options=tk.StringVar(value="Optimization")
+        ttk.Label(tab,text="IC type").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=name,values=sorted(MULTIPLIERS),state="readonly",width=30).grid(row=0,column=1,sticky="w",pady=5)
+        ttk.Label(tab,text="Rating").grid(row=1,column=0,sticky="w")
+        ttk.Entry(tab,textvariable=rating,width=8).grid(row=1,column=1,sticky="w",pady=5)
+        ttk.Label(tab,text="Options (Name=rating; …)").grid(row=2,column=0,sticky="w")
+        ttk.Entry(tab,textvariable=options,width=55).grid(row=2,column=1,sticky="ew",pady=5)
+        out=tk.StringVar()
+        def calculate():
+            try:
+                opts=[]
+                for item in options.get().split(";"):
+                    if item.strip():
+                        key,sep,val=item.strip().partition("=")
+                        opts.append((key.strip(),int(val) if sep else None))
+                q=design_ic(name.get(),int(rating.get()),opts)
+                out.set(f"Actual size: {q.actual_mp} Mp\nDesign size: {q.design_mp} Mp\nBase programming: {q.design_mp} days\nPrice (source and object code): {q.price:,} nuyen\nAvailability: {q.availability}/{q.days} days")
+            except (ValueError,KeyError) as e: out.set(str(e))
+        ttk.Button(tab,text="Calculate IC",command=calculate).grid(row=3,column=1,sticky="w",pady=8)
+        ttk.Label(tab,textvariable=out,justify="left").grid(row=4,column=0,columnspan=2,sticky="w",pady=8)
+        ttk.Label(tab,text="Options: Armor, Cascading IC, Expert Defense, Expert Offense, Optimization, Party Cluster, Sensitive, Shield, Shift, Trap. Expert options require a rating; Trap requires a linked-program count.",wraplength=700).grid(row=5,column=0,columnspan=2,sticky="w")
+        tab.columnconfigure(1,weight=1)
+        calculate()
+
+    def upgrade_tab(self):
+        from rules.upgrades import software_upgrade_days
+        from rules.construction import incompatible_after_mpcp_change
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Upgrades")
+        old=tk.StringVar(value="100")
+        new=tk.StringVar(value="200")
+        source=tk.BooleanVar(value=True)
+        for row,(label,var) in enumerate((("Old program design size (Mp)",old),("New program design size (Mp)",new))):
+            ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w")
+            ttk.Entry(tab,textvariable=var).grid(row=row,column=1,sticky="w",pady=5)
+        ttk.Checkbutton(tab,text="Source code available",variable=source).grid(row=2,column=1,sticky="w")
+        out=tk.StringVar()
+        def calculate():
+            try:
+                days=software_upgrade_days(int(old.get()),int(new.get()),source.get())
+                out.set(f"Base programming labor: {float(days):g} days ({float(days*8):g} hours).")
+            except ValueError as e: out.set(str(e))
+        ttk.Button(tab,text="Calculate program upgrade",command=calculate).grid(row=3,column=1,sticky="w",pady=8)
+        ttk.Label(tab,textvariable=out).grid(row=4,column=0,columnspan=2,sticky="w")
+        ttk.Separator(tab).grid(row=5,column=0,columnspan=2,sticky="ew",pady=12)
+        a=tk.StringVar(value="8")
+        b=tk.StringVar(value="9")
+        for row,(label,var) in enumerate((("Old MPCP",a),("Replacement MPCP",b)),6):
+            ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w")
+            ttk.Entry(tab,textvariable=var).grid(row=row,column=1,sticky="w",pady=5)
+        dep=tk.StringVar()
+        def check():
+            try:
+                parts=incompatible_after_mpcp_change(int(a.get()),int(b.get()))
+                dep.set("Replace or assess mismatched: "+", ".join(parts) if parts else "No MPCP rating change.")
+            except ValueError as e: dep.set(str(e))
+        ttk.Button(tab,text="Check component dependencies",command=check).grid(row=8,column=1,sticky="w",pady=8)
+        ttk.Label(tab,textvariable=dep,wraplength=720).grid(row=9,column=0,columnspan=2,sticky="w")
+        calculate()
+        check()
+
     def program_tab(self):
         tab=ttk.Frame(self.tabs,padding=12)
         self.tabs.add(tab,text="Program calculator")
@@ -472,6 +541,11 @@ class App(tk.Tk):
             try:
                 n=name.get()
                 q=offer(int(rating.get()),catalog[n])
+                if n in MULTIPLIERS:
+                    from rules.ic_design import design_ic
+                    ic=design_ic(n,int(rating.get()))
+                    out.set(f"{n}\\nBase size: {ic.actual_mp} Mp\\nPrice: {ic.price:,} nuyen\\nAvailability: {ic.availability}/{ic.days} days".replace("\\\\n","\\n"))
+                    return
                 # IC/frames can have separate pricing rules. Only quote verified utility/worm market prices.
                 out.set(f"{n}\nBase size: {q.size} Mp"+(f"\nPrice: {q.price:,} nuyen\nAvailability: {q.availability}/{q.days} days\nStreet Index: {q.street_index}" if n in UTILITIES or n in WORMS else "\nIC market pricing not implemented."))
             except (ValueError,KeyError) as e: out.set(str(e))
