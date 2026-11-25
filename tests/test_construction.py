@@ -39,3 +39,15 @@ class ConstructionTests(unittest.TestCase):
     def test_icon(self):
         with self.assertRaises(ValueError):
             icon(8,9)
+
+    def test_response(self):
+        self.assertEqual(response_increase(8,2).parts_cost,270)
+        with self.assertRaises(ValueError):
+            response_increase(16,4)
+    def test_memory(self):
+        self.assertEqual(memory(401,200).installation_time,3)
+        self.assertEqual(memory(401,200).parts_cost,802)
+    def test_wireless(self):
+        self.assertEqual(wireless(8,"satellite",3,1000,800).parts_cost,2115)
+        with self.assertRaises(ValueError):
+            wireless(3,"radio",4,1000)
