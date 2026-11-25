@@ -25,4 +25,4 @@ jobs:
       - run: python -c "import app; print('Desktop module imports')"
       - name: Windows GUI startup and inventory smoke test
         if: runner.os == 'Windows'
-        run: python -c "from app import App; a=App(); a.withdraw(); a.update_idletasks(); assert len(a.tabs.tabs()) >= 13; assert a.project().name == 'Untitled'; assert a.project().totals().active_used == 0; from rules.hardware import Hardware; a.hardware.append(Hardware('radio',4)); a.refresh_hardware(); assert a.project().totals().hardware_cost == 1560; a.destroy()"
+        run: python -c "from app import App; a=App(); a.withdraw(); a.update_idletasks(); assert len(a.tabs.tabs()) >= 14; assert a.project().name == 'Untitled'; assert a.project().totals().active_used == 0; from rules.hardware import Hardware; a.hardware.append(Hardware('radio',4)); a.refresh_hardware(); assert a.project().totals().hardware_cost == 1560; a.vars['stock_model'].set(''); a.destroy()"
