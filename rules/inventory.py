@@ -14,17 +14,27 @@ class Program:
     options:tuple=()
     stored:bool=True
     active:bool=False
+    label:str=""
+    packaging:str="source_and_object"
 
     def metrics(self):
         if type(self.stored) is not bool or type(self.active) is not bool or not (self.stored or self.active):
             raise ValueError("Program must be stored, active, or both")
         if self.name in UTILITIES:
             d=design_utility(self.name,self.rating,self.options)
-            return d.actual_mp,d.price
-        if self.name in WORMS and not self.options:
+            size,price=d.actual_mp,d.price
+        elif self.name in WORMS and not self.options:
             d=offer(self.rating,WORMS[self.name])
-            return d.size,d.price
-        raise ValueError("Unknown or unsupported program configuration")
+            size,price=d.size,d.price
+        else:
+            raise ValueError("Unknown or unsupported program configuration")
+        factors={"source_and_object":Decimal(1),"object_only":Decimal("0.75"),
+                 "occ":Decimal("0.825"),"source_and_occ":Decimal("1.1")}
+        if self.packaging not in factors:
+            raise ValueError("Unknown program packaging")
+        if not isinstance(self.label,str):
+            raise ValueError("Invalid program label")
+        return size,Decimal(price)*factors[self.packaging]
 
 @dataclass(frozen=True)
 class Accessory:
