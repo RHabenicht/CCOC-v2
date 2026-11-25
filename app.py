@@ -53,8 +53,21 @@ class App(tk.Tk):
         self.roll_tab()
         self.legacy_archive_tab()
         self.workspace.finish(self.save_file,self.load_file)
+        menu=tk.Menu(self)
+        help_menu=tk.Menu(menu,tearoff=False)
+        help_menu.add_command(label="About CCOC-v2",command=self.about)
+        menu.add_cascade(label="Help",menu=help_menu)
+        self.configure(menu=menu)
         self.status=tk.StringVar(value="Development preview  |  Matrix expanded rules  |  Local project files")
         ttk.Label(self.workspace.main,textvariable=self.status,style="Muted.TLabel",wraplength=900,padding=(0,6)).pack(fill="x")
+
+    def about(self):
+        messagebox.showinfo("About CCOC-v2",
+            "CCOC-v2 | Shadowrun Third Edition\n\n"
+            "Updated and maintained by RHabenicht.\n"
+            "Original CCOC: cgrushko and venndigram.\n"
+            "Original source and MPL 1.1 notices preserved.\n\n"
+            "https://github.com/RHabenicht/CCOC-v2",parent=self)
 
     def deck_tab(self):
         tab=self.workspace.page("Custom order")
