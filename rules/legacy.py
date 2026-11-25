@@ -26,7 +26,7 @@ def standard_decks(path):
     return tuple((i,node.get("name","Untitled"),node.get("type","standard"))
         for i,node in enumerate(read_root(path)) if node.tag=="cyberterminal")
 
-def import_deck(path,index):
+def import_deck(path,index,hardware_overrides=None):
     root=read_root(path)
     if type(index) is not int or not 0<=index<len(root):
         raise ValueError("Invalid legacy record")
@@ -66,6 +66,9 @@ def import_deck(path,index):
     metadata=DeckMetadata(rating("icon"),masking.get("SASS","") if masking is not None else "",
         rf.get("user","") if rf is not None else "",rf.get("metaphor","") if rf is not None else "")
     hardware=[]
+    overrides=hardware_overrides or {}
+    if not set(overrides).issubset({"satellite","microwave","signal amplifier"}):
+        raise ValueError("Unknown legacy hardware override")
     # Original format stores only device ratings for radio/cellular and
     # no separate dish model for satellite or microwave interfaces.
     for kind in ("cellular","radio","laser","maser"):
@@ -77,9 +80,19 @@ def import_deck(path,index):
                 hardware.append(h)
             except ValueError as e:
                 warnings.append(f"{tag}: retained in original XML ({e}).")
+    for kind,tag in (("satellite","satellite_interface"),("microwave","microwave_interface"),("signal amplifier","signal_amplifier")):
+        if kind not in overrides:continue
+        h=overrides[kind]
+        if not fitted(tag) or not isinstance(h,Hardware) or h.kind!=kind:
+            raise ValueError("Override does not correspond to a fitted legacy component")
+        if seen[tag].get("rating") is not None and h.rating!=rating(tag):
+            raise ValueError("Override changes the original hardware rating")
+        h.quote(p.mpcp)
+        hardware.append(h)
+        warnings.append(f"{tag}: missing specifications supplied by user; price recalculated.")
     supported={"mpcp","bod","evasion","masking","sensor","ASIST","IO_speed","hardening",
                "ICCM","response_increase","RAS_override","active_memory","storage_memory",
-               "matrix_interface","additional_FUPs","icon","reality_filter"} | {h.kind+"_interface" for h in hardware}
+               "matrix_interface","additional_FUPs","icon","reality_filter"} | {("signal_amplifier" if h.kind=="signal amplifier" else h.kind+"_interface") for h in hardware}
     omitted=[c.tag for c in node if c.tag not in supported and (c.attrib or len(c))]
     if omitted:
         warnings.append("Unsupported fitted components omitted: "+", ".join(omitted))
@@ -91,3 +104,14 @@ def import_deck(path,index):
     d.calculate()
     warnings.extend(metadata.warnings(d))
     return Imported(node.get("name","Untitled"),d,tuple(warnings),metadata,tuple(hardware))
+
+def missing_hardware(path,index):
+    root=read_root(path)
+    if type(index) is not int or not 0<=index<len(root) or root[index].tag!="cyberterminal":
+        raise ValueError("Invalid legacy record")
+    result=[]
+    for kind,tag in (("satellite","satellite_interface"),("microwave","microwave_interface"),("signal amplifier","signal_amplifier")):
+        node=root[index].find(tag)
+        if node is not None and bool(node.attrib or len(node)):
+            result.append((kind,int(node.get("rating","0"))))
+    return tuple(result)
