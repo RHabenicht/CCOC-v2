@@ -37,13 +37,13 @@ def deck_tasks(deck,active_omc_cost,storage_omc_cost,icon_rating=1):
 
 def estimate(deck,active_omc_cost,storage_omc_cost,computer_memory=4096,
              encoder_rating=0,computer_br_skill=None,mode="self",icon_rating=1,
-             component_modes=None,hardware=()):
+             component_modes=None,hardware=(),character=None):
     tasks=deck_tasks(deck,active_omc_cost,storage_omc_cost,icon_rating)+tuple(h.task(deck.persona.mpcp) for h in hardware)
     choices=component_modes or {}
     if not set(choices).issubset({t.name for t in tasks if t.software_rating is not None}):
         raise ValueError("Unknown software component acquisition override")
     plans=tuple(plan_component(t,deck.persona.mpcp,
                   choices.get(t.name,mode) if t.software_rating is not None else "self",
-                  encoder_rating,computer_memory,computer_br_skill=computer_br_skill) for t in tasks)
+                  encoder_rating,computer_memory,computer_br_skill=computer_br_skill,character=character) for t in tasks)
     return DeckBuild(plans,sum((p.cost for p in plans),Decimal(0)),
                      sum((p.base_hours for p in plans),Fraction(0)))
