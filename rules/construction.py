@@ -50,3 +50,43 @@ def ras_override(rating):
 def incompatible_after_mpcp_change(old,new):
     positive(old); positive(new)
     return () if old==new else ("ASIST","ICCM","Reality filter","Response Increase","RAS override")
+
+def asist(rating,hot=True):
+    r=positive(rating)
+    return Task("Hot ASIST" if hot else "Cold ASIST",2,r,4 if hot else 2,True,r,"days",
+        (("Computer B/R",r),),1250+25*(r*r if hot else r),("Microtronics kit",))
+
+def hardening(mpcp_rating,rating):
+    m,r=positive(mpcp_rating),positive(rating)
+    return Task("Hardening",3,r,8,True,m*r,"days",
+        (("Computer B/R",m),),35*r*r,("Microtronics shop",))
+
+def iccm(mpcp_rating):
+    m=positive(mpcp_rating)
+    return Task("ICCM",1,m,4,True,m*2,"days",
+        (("Computer B/R",4),("Computer (Cybernetics)",m)),35*m+1000,("Microtronics shop",))
+
+def icon(mpcp_rating,rating):
+    m,r=positive(mpcp_rating),positive(rating)
+    if r>m:
+        raise ValueError("Icon exceeds MPCP")
+    return Task("Icon",None,r,2,True,1,"hours",
+        (("Computer B/R",r),),35*r*r,("Microtronics kit",))
+
+def io_module(mpcp_rating,speed):
+    m,s=positive(mpcp_rating),positive(speed)
+    if s%10 or s>100*m:
+        raise ValueError("Invalid I/O speed")
+    time=(s+99)//100
+    return Task("I/O",None,None,None,False,time,"days",
+        (("Computer B/R",time),),35*(s//10),("Microtronics kit",))
+
+def port(wireless_rating=None):
+    tn=4 if wireless_rating is None else positive(wireless_rating)
+    return Task("FUP",None,None,None,False,1,"hours",
+        (("Computer B/R",4),("Electronics B/R",tn)),235,("Microtronics kit",))
+
+def maser(mpcp_rating):
+    m=positive(mpcp_rating)
+    return Task("Maser interface",0,None,None,False,m+4,"hours",
+        (("Computer B/R",m),("Electronics B/R",4)),3000,("Microtronics kit",))
