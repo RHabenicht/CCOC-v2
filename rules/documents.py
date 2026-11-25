@@ -42,16 +42,8 @@ def load(path):
     return decode(Path(path).read_text(encoding="utf-8-sig"))
 
 def legacy_inspect(path):
-    # Keep all XML bytes untouched; this is an inventory, not a conversion.
-    data=Path(path).read_bytes()
-    if len(data)>10_000_000:
-        raise ValueError("Legacy file exceeds 10 MB")
-    decoded=data.decode("utf-8-sig")
-    if "<!DOCTYPE" in decoded.upper() or "<!ENTITY" in decoded.upper():
-        raise ValueError("DTD/entity declarations are unsupported")
-    root=ET.fromstring(decoded)
-    if root.tag!="paydata":
-        raise ValueError("Not an original CCOC paydata document")
+    from rules.legacy_xml import read
+    root=read(path)[1]
     return [(node.tag,node.get("name",""),node.get("cost","")) for node in root if node.tag!="datatrail"]
 
 def deck_sheet(name,deck):
