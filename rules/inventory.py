@@ -19,6 +19,7 @@ class Program:
     active:bool=False
     label:str=""
     packaging:str="source_and_object"
+    details:tuple=()
 
     def metrics(self):
         if type(self.stored) is not bool or type(self.active) is not bool or not (self.stored or self.active):
@@ -40,6 +41,8 @@ class Program:
             raise ValueError("Unknown program packaging")
         if not isinstance(self.label,str):
             raise ValueError("Invalid program label")
+        if any(not isinstance(pair,(tuple,list)) or len(pair)!=2 or any(not isinstance(x,str) for x in pair) for pair in self.details):
+            raise ValueError("Invalid program descriptions")
         return size,Decimal(price)*factors[self.packaging]
 
 @dataclass(frozen=True)
