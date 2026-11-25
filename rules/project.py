@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 from rules.documents import encode,decode
 from rules.inventory import Program,Accessory,inventory
+from rules.hardware import Hardware
 
 @dataclass(frozen=True)
 class Project:
@@ -13,18 +14,19 @@ class Project:
     programs:tuple=()
     accessories:tuple=()
     reality_filter_active:bool=False
+    hardware:tuple[Hardware,...]=()
 
     def totals(self):
         if type(self.reality_filter_active) is not bool:
             raise ValueError("Invalid reality-filter state")
-        return inventory(self.deck,self.programs,self.accessories,self.reality_filter_active)
+        return inventory(self.deck,self.programs,self.accessories,self.reality_filter_active,self.hardware)
 
 def dumps(project):
     project.totals()
     obj=json.loads(encode(project.name,project.deck))
     obj.update(version=2,programs=[asdict(p) for p in project.programs],
         accessories=[{**asdict(a),"unit_cost":str(a.unit_cost)} for a in project.accessories],
-        reality_filter_active=project.reality_filter_active)
+        reality_filter_active=project.reality_filter_active,hardware=[asdict(h) for h in project.hardware])
     return json.dumps(obj,indent=2)
 
 def loads(text):
@@ -36,7 +38,7 @@ def loads(text):
     if version==1: return Project(name,deck)
     programs=tuple(Program(**{**p,"options":tuple(tuple(x) for x in p.get("options",()))}) for p in obj["programs"])
     accessories=tuple(Accessory(**{**a,"unit_cost":Decimal(str(a["unit_cost"]))}) for a in obj["accessories"])
-    p=Project(name,deck,programs,accessories,obj["reality_filter_active"])
+    p=Project(name,deck,programs,accessories,obj["reality_filter_active"],tuple(Hardware(**h) for h in obj.get("hardware",())))
     p.totals()
     return p
 
@@ -55,7 +57,9 @@ def summary(project):
         f"Active: {r.active_used}/{project.deck.active} Mp",
         f"FUPs: {r.ports_used}/{project.deck.persona.mpcp+project.deck.extra_ports}",
         f"Software: {r.software_cost:,.2f} nuyen | Equipment: {r.equipment_cost:,.2f} nuyen",
+        f"Additional hardware: {r.hardware_cost:,.2f} nuyen",
         f"Total deck and inventory: {r.total:,.2f} nuyen",
         *["WARNING: "+w for w in r.warnings],
         "Programs:",*[f"{p.name} {p.rating} ({p.metrics()[0]} Mp; stored={p.stored}, active={p.active}; options={p.options})" for p in project.programs],
-        "Accessories:",*[f"{a.quantity} × {a.name} @ {a.unit_cost} nuyen" for a in project.accessories]])
+        "Accessories:",*[f"{a.quantity} × {a.name} @ {a.unit_cost} nuyen" for a in project.accessories],
+        "Hardware:",*[f"{h.kind.title()} rating {h.rating}: {h.quote(project.deck.persona.mpcp):,.2f} nuyen" for h in project.hardware]])
