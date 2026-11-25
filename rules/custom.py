@@ -24,12 +24,17 @@ class CustomDeck:
     ras: bool = True
     extra_ports: int = 0
     cable_cost: int = 0
+    sass: bool = False
 
     def calculate(self, software_multiplier=None):
         p=self.persona
         errors=p.errors()
         if errors:
             raise ValueError("; ".join(errors))
+        if p.bod < 1 or p.sensor < 1:
+            raise ValueError("Bod and Sensor are required")
+        if self.sass and p.masking < 1:
+            raise ValueError("SASS requires Masking")
         m=p.mpcp
         if software_multiplier is None:
             software_multiplier=SOFTWARE_MULTIPLIERS[min(m,10)]
@@ -42,7 +47,7 @@ class CustomDeck:
         if type(self.active) is not int or self.active < 1:
             raise ValueError("Active memory is required")
         components=[Component("MPCP",8,m)]
-        for name,hw,r in (("Bod",1,p.bod),("Evasion",2,p.evasion),("Masking",2,p.masking),("Sensor",1,p.sensor)):
+        for name,hw,r in (("Bod",1,p.bod),("Evasion",2,p.evasion),("Masking",3 if self.sass else 2,p.masking),("Sensor",1,p.sensor)):
             if r:
                 components.append(Component(name,hw,r))
         components.append(Component("ASIST",2 if self.hot else 1,m if self.hot else cold_asist_rating(m)))
