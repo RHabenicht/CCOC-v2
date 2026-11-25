@@ -39,17 +39,17 @@ class App(tk.Tk):
             self.vars[key]=tk.StringVar(value=str(default))
             ttk.Label(tab,text=label).grid(row=row,column=col,sticky="w",padx=5,pady=5)
             ttk.Entry(tab,textvariable=self.vars[key],width=18).grid(row=row,column=col+1,sticky="ew",padx=5)
-        for i,(key,label,default) in enumerate([("hot","Hot ASIST",True),("iccm","ICCM",True),("reality_filter","Reality filter",False),("ras","RAS override",True)]):
+        for i,(key,label,default) in enumerate([("hot","Hot ASIST",True),("iccm","ICCM",True),("reality_filter","Reality filter",False),("ras","RAS override",True),("sass","SASS",False)]):
             self.vars[key]=tk.BooleanVar(value=default)
             ttk.Checkbutton(tab,text=label,variable=self.vars[key]).grid(row=7+i//2,column=(i%2)*2,columnspan=2,sticky="w",pady=4)
         buttons=ttk.Frame(tab)
-        buttons.grid(row=9,column=0,columnspan=4,sticky="ew",pady=12)
+        buttons.grid(row=10,column=0,columnspan=4,sticky="ew",pady=12)
         for label,command in [("Calculate",self.calculate),("Save",self.save_file),("Load",self.load_file),("Inspect legacy XML",self.inspect),("Export sheet",self.export)]:
             ttk.Button(buttons,text=label,command=command).pack(side="left",padx=3)
         self.result=tk.Text(tab,height=13,wrap="word")
-        self.result.grid(row=10,column=0,columnspan=4,sticky="nsew")
+        self.result.grid(row=11,column=0,columnspan=4,sticky="nsew")
         for i in (1,3): tab.columnconfigure(i,weight=1)
-        tab.rowconfigure(10,weight=1)
+        tab.rowconfigure(11,weight=1)
         self.calculate()
 
     def current(self):
@@ -57,7 +57,7 @@ class App(tk.Tk):
         n=lambda k:int(v[k].get())
         p=Persona(*(n(k) for k in ("mpcp","bod","evasion","masking","sensor")))
         d=CustomDeck(p,*(n(k) for k in ("active","storage","io","hardening","response")),
-            *(v[k].get() for k in ("hot","iccm","reality_filter","ras")),n("extra_ports"),n("cable_cost"))
+            *(v[k].get() for k in ("hot","iccm","reality_filter","ras")),n("extra_ports"),n("cable_cost"),v["sass"].get())
         return v["name"].get(),d
 
     def show_result(self,value):
