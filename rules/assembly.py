@@ -15,9 +15,9 @@ def software_acquisition(rating,multiplier,mode="self"):
     if mode=="self":
         return Acquisition(Decimal(0),True)
     if mode=="object":
-        return Acquisition(price,True)
+        return Acquisition(price*Decimal("0.75"),True)
     if mode=="precooked":
-        return Acquisition(price*Decimal("1.1"),False)
+        return Acquisition(price*Decimal("0.75")*Decimal("1.1"),False)
     raise ValueError("Unknown acquisition mode")
 
 def hardwire(task,external_cost=0):
