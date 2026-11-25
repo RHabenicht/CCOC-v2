@@ -23,7 +23,9 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("CCOC-v2 — Shadowrun Third Edition (development preview)")
-        self.geometry("1260x840")
+        width=min(1260,max(880,self.winfo_screenwidth()-70))
+        height=min(840,max(620,self.winfo_screenheight()-120))
+        self.geometry(f"{width}x{height}")
         self.minsize(880,620)
         self.workspace=Workspace(self)
         self.tabs=self.workspace.tabs
