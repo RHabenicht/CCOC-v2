@@ -12,8 +12,8 @@ def main():
     app.report_callback_exception=lambda kind,value,tb:errors.append(str(value))
     try:
         app.update()
-        assert len(app.tabs.tabs())==18
         expected={section for _,sections in GROUPS for section in sections}
+        assert len(app.tabs.tabs())==len(expected)
         assert set(app.workspace.buttons)==expected
         assert app.metrics["total"].get().startswith("¥")
         assert app.project().name=="Untitled"
@@ -36,7 +36,7 @@ def main():
         assert app.project().totals().hardware_cost==1560
         assert app.current_character().name=="Unnamed"
         assert not errors, errors
-        print("Desktop layout passed: 18 sections at both window sizes; inventory and character checks passed.")
+        print(f"Desktop layout passed: {len(expected)} sections at both window sizes; inventory and character checks passed.")
     finally:
         app.destroy()
 
