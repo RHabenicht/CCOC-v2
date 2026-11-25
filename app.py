@@ -15,6 +15,7 @@ from rules.project import Project,save_project,load_project,summary
 from rules.inventory import Program,Accessory
 from rules.equipment import CATALOG
 from rules.hardware import Hardware,transmission
+from rules.legacy_archive import archive,restore
 from decimal import Decimal
 
 class App(tk.Tk):
@@ -30,6 +31,7 @@ class App(tk.Tk):
         self.programs=[]
         self.accessories=[]
         self.hardware=[]
+        self.legacy_archives=[]
         self.filter_active=tk.BooleanVar(value=False)
         self.deck_tab()
         self.inventory_tab()
@@ -48,6 +50,7 @@ class App(tk.Tk):
         self.upgrade_tab()
         self.character_tab()
         self.roll_tab()
+        self.legacy_archive_tab()
         self.section=tk.StringVar(value=self.tabs.tab(0,"text"))
         ttk.Label(self.navigation,text="Section").pack(side="left")
         nav=ttk.Combobox(self.navigation,textvariable=self.section,values=[self.tabs.tab(t,"text") for t in self.tabs.tabs()],state="readonly",width=34)
@@ -134,6 +137,8 @@ class App(tk.Tk):
                 self.programs=list(project.programs)
                 self.accessories=list(project.accessories)
                 self.hardware=list(project.hardware)
+                self.legacy_archives=list(project.legacy_archives)
+                self.refresh_archives()
                 self.filter_active.set(project.reality_filter_active)
                 values=asdict(d)
                 values.update(values.pop("persona"))
@@ -175,6 +180,8 @@ class App(tk.Tk):
             self.programs.clear()
             self.accessories.clear()
             self.hardware.clear()
+            self.legacy_archives=[archive(path)]
+            self.refresh_archives()
             self.filter_active.set(False)
             self.refresh_hardware()
             self.calculate()
@@ -190,7 +197,48 @@ class App(tk.Tk):
 
     def project(self):
         name,deck=self.current()
-        return Project(name,deck,tuple(self.programs),tuple(self.accessories),self.filter_active.get(),tuple(self.hardware))
+        return Project(name,deck,tuple(self.programs),tuple(self.accessories),self.filter_active.get(),tuple(self.hardware),tuple(self.legacy_archives))
+
+    def attach_archive(self,path):
+        a=archive(path)
+        if not any(x.digest==a.digest for x in self.legacy_archives):
+            self.legacy_archives.append(a)
+        self.refresh_archives()
+
+    def legacy_archive_tab(self):
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Legacy archives")
+        ttk.Label(tab,text="Retain complete original CCOC XML inside your native project. Unsupported records and metadata are preserved byte-for-byte. Restore copies without modifying the originals.",wraplength=740).pack(anchor="w",pady=5)
+        self.archive_list=tk.Listbox(tab,exportselection=False)
+        self.archive_list.pack(fill="both",expand=True,pady=5)
+        buttons=ttk.Frame(tab);buttons.pack(fill="x")
+        def add():
+            p=filedialog.askopenfilename(filetypes=[("Legacy XML","*.xml")])
+            if p:
+                try:self.attach_archive(p)
+                except Exception as e:messagebox.showerror("Archive",str(e))
+        def export():
+            sel=self.archive_list.curselection()
+            if not sel:return
+            a=self.legacy_archives[sel[0]]
+            p=filedialog.asksaveasfilename(initialfile=Path(a.name).name,defaultextension=".xml",filetypes=[("Legacy XML","*.xml")])
+            if p:
+                try:restore(p,a)
+                except Exception as e:messagebox.showerror("Restore",str(e))
+        def remove():
+            sel=self.archive_list.curselection()
+            if sel and messagebox.askyesno("Remove archive","Remove the archived copy from this project? Original files are unaffected."):
+                self.legacy_archives.pop(sel[0]);self.refresh_archives()
+        ttk.Button(buttons,text="Attach original XML",command=add).pack(side="left")
+        ttk.Button(buttons,text="Restore copy",command=export).pack(side="left",padx=5)
+        ttk.Button(buttons,text="Remove archive",command=remove).pack(side="left")
+        self.refresh_archives()
+
+    def refresh_archives(self):
+        if hasattr(self,"archive_list"):
+            self.archive_list.delete(0,"end")
+            for a in self.legacy_archives:
+                self.archive_list.insert("end",f"{a.name} | SHA-256 {a.digest}")
 
     def inventory_tab(self):
         tab=ttk.Frame(self.tabs,padding=12)
@@ -299,6 +347,7 @@ class App(tk.Tk):
                 r=convert(path,[int(v.strip()) for v in selection.split(",") if v.strip()])
                 message=f"Attach {len(r.programs)} stored programs and {len(r.accessories)} unconnected accessories to this deck?\n\n"+"\n".join(r.warnings)
                 if not messagebox.askyesno("Review legacy conversion",message): return
+                self.attach_archive(path)
                 self.programs.extend(r.programs)
                 self.accessories.extend(r.accessories)
                 self.refresh_inventory()
