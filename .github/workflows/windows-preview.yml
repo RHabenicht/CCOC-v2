@@ -45,7 +45,7 @@ jobs:
             choco install innosetup -y --no-progress
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
           }
-          & $iscc /DAppName=CCOC-v2 packaging/CCOC-v2.iss
+          & $iscc packaging/CCOC-v2.iss
           if ($LASTEXITCODE -ne 0) { throw "Installer compiler failed" }
       - name: Install, launch and uninstall the actual package
         shell: pwsh
@@ -53,6 +53,7 @@ jobs:
           $setup = (Get-ChildItem dist-installer\*.exe | Select-Object -First 1).FullName
           $v = (Get-Item $setup).VersionInfo
           Write-Output "Installer PE CompanyName: $($v.CompanyName)"
+          if ($v.CompanyName -match "(?i)chatgpt|openai") { throw "Unexpected third-party branding" }
           $dest = Join-Path $env:RUNNER_TEMP "CCOC-v2-installed"
           $flag = Join-Path $env:RUNNER_TEMP "ccoc-startup.txt"
           $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
