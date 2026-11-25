@@ -23,6 +23,8 @@ class App(tk.Tk):
         self.stock_tab()
         self.construction_tab()
         self.program_tab()
+        self.design_tab()
+        self.frame_tab()
         self.status=tk.StringVar(value="Development preview: full original CCOC feature parity is pending.")
         ttk.Label(self,textvariable=self.status,wraplength=900).pack(fill="x",padx=12,pady=(0,10))
 
@@ -156,6 +158,90 @@ class App(tk.Tk):
             out.insert("1.0",result)
             out.configure(state="disabled")
         ttk.Button(tab,text="Calculate task",command=compute).grid(row=5,column=1,sticky="w",pady=8)
+        compute()
+
+    def design_tab(self):
+        from rules.options import allowed_options
+        from rules.program_design import design_utility,plan,programming_task
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Utility design")
+        name=tk.StringVar(value="Attack-M")
+        ttk.Label(tab,text="Utility").grid(row=0,column=0,sticky="w")
+        selector=ttk.Combobox(tab,textvariable=name,values=sorted(UTILITIES),state="readonly")
+        selector.grid(row=0,column=1,sticky="w",pady=4)
+        vars={}
+        for row,(key,label,value) in enumerate((("rating","Base rating","6"),("options","Options: Name or Name=rating; separated by ;","Stealth=4"),("skill","Programming skill","6"),("active","Computer active memory","1000"),("storage","Computer storage memory","1000"),("plan","Plan successes (blank = no plan)",""),("suite","Suite rating","0")),1):
+            vars[key]=tk.StringVar(value=value)
+            ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w")
+            ttk.Entry(tab,textvariable=vars[key],width=43).grid(row=row,column=1,sticky="ew",pady=3)
+        out=tk.Text(tab,wrap="word",height=12)
+        out.grid(row=9,column=0,columnspan=2,sticky="nsew")
+        tab.rowconfigure(9,weight=1)
+        tab.columnconfigure(1,weight=1)
+        def compute():
+            try:
+                opts=[]
+                for item in vars["options"].get().split(";"):
+                    if item.strip():
+                        key,sep,val=item.strip().partition("=")
+                        opts.append((key.strip(),int(val) if sep else None))
+                d=design_utility(name.get(),int(vars["rating"].get()),opts)
+                p=plan(d)
+                result=f"Actual: {d.actual_mp} Mp | Design: {d.design_mp} Mp | Upload: {d.upload_mp} Mp\nPurchase: {d.price:,} nuyen\nPlan: TN {p.target}, {p.hours} hours, {p.memory_mp} Mp"
+                try:
+                    n=lambda k:int(vars[k].get())
+                    ps=vars["plan"].get().strip()
+                    t=programming_task(d,n("skill"),n("active"),n("storage"),int(ps) if ps else None,n("suite"))
+                    result+=f"\nProgramming: TN {t.target}, {t.skill_dice} dice + {t.complementary_dice} complementary, {t.base_days} base days."
+                except ValueError as e: result+="\nProgramming: "+str(e)
+                result+="\n\nEligible options: "+", ".join(allowed_options(name.get()))
+            except (ValueError,KeyError) as e: result=str(e)
+            out.configure(state="normal")
+            out.delete("1.0","end")
+            out.insert("1.0",result)
+            out.configure(state="disabled")
+        ttk.Button(tab,text="Calculate design",command=compute).grid(row=8,column=1,sticky="w",pady=8)
+        compute()
+
+    def frame_tab(self):
+        from rules.frames import frame,construct
+        from rules.program_design import design_utility
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Frames / agents")
+        kind=tk.StringVar(value="Agent")
+        ttk.Label(tab,text="Type").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=kind,values=("Dumb","Smart","Agent","IC construct"),state="readonly").grid(row=0,column=1,sticky="w",pady=4)
+        vs={}
+        specs=(("core","Core rating","8"),("skill","Programming skill","8"),("persona","Bod / Evasion / Masking / Sensor","4/4/5/3"),("pilot","Pilot","8"),("dice","Extra initiative dice","4"),("payload","Utility payload","20"),("programs","Payload programs: Name=rating; …","Deception=5; Sleaze=5; Browse=5; Attack-D=5"),("security","Host security value (IC only)","8"),("color","Host color (IC only)","Orange"))
+        for i,(key,label,val) in enumerate(specs,1):
+            vs[key]=tk.StringVar(value=val)
+            ttk.Label(tab,text=label).grid(row=i,column=0,sticky="w")
+            ttk.Entry(tab,textvariable=vs[key],width=50).grid(row=i,column=1,sticky="ew",pady=2)
+        out=tk.Text(tab,height=9,wrap="word")
+        out.grid(row=11,column=0,columnspan=2,sticky="nsew")
+        tab.rowconfigure(11,weight=1)
+        tab.columnconfigure(1,weight=1)
+        def compute():
+            try:
+                n=lambda k:int(vs[k].get())
+                progs=[]
+                for item in vs["programs"].get().split(";"):
+                    if item.strip():
+                        key,val=item.strip().split("=",1)
+                        progs.append((key.strip(),int(val)))
+                if kind.get()=="IC construct":
+                    f=construct(n("core"),n("skill"),n("security"),vs["color"].get(),progs)
+                else:
+                    p=tuple(map(int,vs["persona"].get().split("/")))
+                    f=frame(kind.get(),n("core"),n("skill"),p,n("pilot"),n("dice"),n("payload"),[design_utility(k,r) for k,r in progs])
+                result="\n".join(f"{k.replace('_',' ').title()}: {v}" for k,v in asdict(f).items())
+                result+="\nCore options and payload option editor are not yet implemented."
+            except (ValueError,KeyError,TypeError) as e: result=str(e)
+            out.configure(state="normal")
+            out.delete("1.0","end")
+            out.insert("1.0",result)
+            out.configure(state="disabled")
+        ttk.Button(tab,text="Calculate frame",command=compute).grid(row=10,column=1,sticky="w",pady=5)
         compute()
 
     def program_tab(self):
