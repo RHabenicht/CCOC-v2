@@ -51,3 +51,48 @@ TERMINALS=tuple(StockTerminal(*row) for row in (
     ("Renraku Cybot",3,4,5,100,200,50,6500),
     ("Sony Abacus",3,5,4,200,300,100,7500),
 ))
+
+def stock_config(name,persona=None):
+    from rules.custom import CustomDeck
+    from rules.persona import Persona
+    normal=next((d for d in STOCK if d.name==name),None)
+    if normal:
+        m=normal.mpcp
+        if persona is None:
+            base,remaining=divmod(3*m,4)
+            persona=Persona(m,*(base+int(i<remaining) for i in range(4)))
+        d=CustomDeck(persona,normal.active,normal.storage,normal.io,normal.hardening,
+                     normal.response,True,False,False,True,stock_model=name)
+    else:
+        low=next((d for d in TERMINALS if d.name==name),None)
+        if low is None: raise ValueError("Unknown stock model")
+        default=Persona(low.mpcp,low.bod,0,0,low.sensor)
+        if persona is not None and persona!=default:
+            raise ValueError("Published low-end persona is fixed")
+        d=CustomDeck(default,low.active,low.storage,low.io,hot=False,ras=False,stock_model=name)
+    d.calculate()
+    return d
+
+def stock_quote(deck):
+    from decimal import Decimal
+    from rules.pricing import Quote
+    from rules.persona import Persona
+    name=deck.stock_model
+    normal=next((d for d in STOCK if d.name==name),None)
+    low=next((d for d in TERMINALS if d.name==name),None)
+    if normal:
+        p=deck.persona
+        if p.errors() or p.bod<1 or p.sensor<1 or p.mpcp!=normal.mpcp:
+            raise ValueError("Stock deck persona allocation invalid")
+        expected=(normal.active,normal.storage,normal.io,normal.hardening,normal.response,True,False,False,True,0,0,False)
+    elif low:
+        if deck.persona!=Persona(low.mpcp,low.bod,0,0,low.sensor):
+            raise ValueError("Stock terminal must retain its published default persona")
+        expected=(low.active,low.storage,low.io,0,0,False,False,False,False,0,0,False)
+    else:
+        raise ValueError("Unknown stock model")
+    actual=(deck.active,deck.storage,deck.io,deck.hardening,deck.response,deck.hot,deck.iccm,
+            deck.reality_filter,deck.ras,deck.extra_ports,deck.cable_cost,deck.sass)
+    if actual!=expected:
+        raise ValueError("Stock hardware changed; convert to custom order or restore stock specifications")
+    return Quote(Decimal(0),Decimal(0),Decimal((normal or low).price))
