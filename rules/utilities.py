@@ -9,7 +9,7 @@ OPERATIONAL = {"Analyze":3,"Browse":1,"Camo":3,"Commlink":1,"Crash":3,
                "Scanner":3,"Sniffer":3,"Snooper":2,"Spoof":3,"Swerve":3,
                "Triangulation":2,"Validate":4}
 SPECIAL = {"BattleTac Matrixlink":5,"Cellular Link":1,"Compressor":2,"Guardian":2,
-           "Maser Link":1,"Microwave Link":1,"Radio Link":1,"Remote Control":3,
+           "Laser Link":1,"Maser Link":1,"Microwave Link":1,"Radio Link":1,"Remote Control":3,
            "Satellite Link":2,"Sleaze":3,"Track":8}
 OFFENSIVE = {"Attack-L":2,"Attack-M":3,"Attack-S":4,"Attack-D":5,
              "Black Hammer":20,"Erosion":3,"Hog":3,"Killjoy":10,"Slow":4,"Steamroller":3}
