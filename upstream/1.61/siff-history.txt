@@ -1,0 +1,4 @@
+Siff History
+------------
+1.3 - "Lage Portable" corrected to "Large Portable"
+1.1 - "Cloack" corrected to "Cloak"

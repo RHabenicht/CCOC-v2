@@ -1,0 +1,34 @@
+Core:
+--------
+MPCP
+Bod
+Evasion
+Sensor
+Masking
+Asist (cold/hot)
+I/O Speed
+
+Supportive firmware:
+-----------------------------
+Hardening
+ICCM Biofeedback filter
+Reality Filter
+Responce Increase
+RAS Override
+
+Memory:
+-------------
+Active Memory
+Storage Memory
+
+External Interfaces
+---------------
+Matrix Interface
+FUPs
+Cellular Interface
+Laser Interface
+Microware Interface
+Radio Interface
+Satellite Interface
+Maser Interface
+Signal Amplifier
