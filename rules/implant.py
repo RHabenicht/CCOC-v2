@@ -18,6 +18,8 @@ class ImplantQuote:
     warnings:tuple[str,...]
 
 def cranial_deck(deck,icon_cost=0,external_storage_cost=0):
+    if deck.stock_model:
+        raise ValueError('Convert a stock model to custom before creating an implant estimate')
     deck.calculate()
     if deck.extra_ports:
         raise ValueError("C2 units do not support ordinary additional FUPs")
@@ -57,6 +59,8 @@ def cranial_deck(deck,icon_cost=0,external_storage_cost=0):
     return ImplantQuote(tuple(rows),sum((c.cost for c in rows),storage),essence,tuple(warnings))
 
 def cyberlimb_deck(deck,hardwired=False,casing_cost=0):
+    if deck.stock_model:
+        raise ValueError('Convert a stock model to custom before creating an implant estimate')
     if hardwired or casing_cost:
         raise ValueError("Cyberlimb cyberterminals must be modular and have no separate casing")
     return deck.calculate()
