@@ -643,6 +643,7 @@ class App(tk.Tk):
             vals[key]=tk.StringVar(value=value)
             ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w",pady=3)
             ttk.Entry(tab,textvariable=vals[key],width=45 if key=="overrides" else 12).grid(row=row,column=1,sticky="w")
+        use_profile=tk.BooleanVar(value=False)
         mode=tk.StringVar(value="self")
         ttk.Label(tab,text="Default software acquisition").grid(row=7,column=0,sticky="w")
         ttk.Combobox(tab,textvariable=mode,values=("self","object","precooked"),state="readonly",width=14).grid(row=7,column=1,sticky="w")
@@ -660,16 +661,22 @@ class App(tk.Tk):
                         key,value=item.split("=",1)
                         overrides[key.strip()]=value.strip()
                 name,d=self.current()
-                p=estimate(d,n("active"),n("storage"),n("memory"),n("encoder"),n("skill"),mode.get(),n("icon"),overrides,self.hardware)
+                p=estimate(d,n("active"),n("storage"),n("memory"),n("encoder"),n("skill"),mode.get(),n("icon"),overrides,self.hardware,character=self.current_character() if use_profile.get() else None)
                 result=f"{name}: {p.cash_cost:,.2f} nuyen | {p.base_hours} base labor hours\nCustom-order comparison: {d.calculate().total:,.2f} nuyen\n"
                 for component in p.components:
                     result+=f"\n{component.name}: {component.cost:,.2f} nuyen / {component.base_hours} hours"
+                if use_profile.get():
+                    for component in p.components:
+                        for stage in component.stages:
+                            result+=f"\n  {component.name} / {stage.name}: TN {stage.target}; {stage.skill_dice} dice + {stage.bonus_dice} bonus + {stage.complementary_dice} complementary"
+                        for warning in component.warnings:result+="\n  WARNING: "+warning
                 result+="\n\nBase labor assumes serial work; success reductions, existing tools, inventory and casing are separate."
             except (ValueError,TypeError,KeyError,ArithmeticError) as e: result=str(e)
             out.configure(state="normal")
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
+        ttk.Checkbutton(tab,text="Use current character profile",variable=use_profile,command=calculate).grid(row=9,column=0,sticky="w")
         ttk.Button(tab,text="Estimate current deck",style="Primary.TButton",command=calculate).grid(row=9,column=1,sticky="w",pady=5)
         calculate()
 
@@ -758,6 +765,7 @@ class App(tk.Tk):
         cookmod=tk.StringVar(value="0")
         installmod=tk.StringVar(value="0")
         hardwired=tk.BooleanVar(value=False)
+        use_profile=tk.BooleanVar(value=False)
         external=tk.StringVar(value="0")
         plan=tk.StringVar(value="")
         controls=ttk.Frame(tab)
@@ -770,6 +778,7 @@ class App(tk.Tk):
             ttk.Label(controls,text=label).grid(row=row,column=col,sticky="w",padx=3,pady=2)
             ttk.Entry(controls,textvariable=var,width=9).grid(row=row,column=col+1,sticky="w",padx=3)
         ttk.Checkbutton(controls,text="Hardwired",variable=hardwired).grid(row=5,column=0,sticky="w")
+        ttk.Checkbutton(controls,text="Use current character profile",variable=use_profile).grid(row=5,column=2,columnspan=2,sticky="w")
         out=tk.Text(tab,wrap="word",height=12)
         out.grid(row=7,column=0,columnspan=2,sticky="nsew")
         tab.rowconfigure(7,weight=1)
@@ -799,10 +808,12 @@ class App(tk.Tk):
                     ps=plan.get().strip()
                     p=plan_component(t,m,mode.get(),int(encoder.get()),int(memory.get()),
                         int(ds) if ds else None,int(cookmod.get()),int(installmod.get()),
-                        int(ps) if ps else None,hardwired.get(),int(external.get()),int(skill.get()))
+                        int(ps) if ps else None,hardwired.get(),int(external.get()),int(skill.get()),character=self.current_character() if use_profile.get() else None)
                     result+=f"\n\nTOTAL ACQUISITION COST: {p.cost:,.2f} nuyen | Base labor: {p.base_hours} hours\nProgram size: {p.software_mp} Mp | Blank chip capacity: {p.chip_mp} Mp"
                     for stage in p.stages:
                         result+=f"\n{stage.name}: {stage.skill}, TN {stage.target}, {stage.hours} base hours, {stage.cost:,.2f} nuyen, bonus dice {stage.bonus_dice}"
+                        if stage.skill_dice is not None:result+=f", skill dice {stage.skill_dice}, complementary {stage.complementary_dice}"
+                    for warning in p.warnings:result+="\nWARNING: "+warning
                     result+="\nBase labor excludes success-based time reductions and separate tool purchases."
             except (ValueError,TypeError,KeyError) as e: result=str(e)
             out.configure(state="normal")
@@ -825,6 +836,7 @@ class App(tk.Tk):
             vars[key]=tk.StringVar(value=value)
             ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w")
             ttk.Entry(tab,textvariable=vars[key],width=43).grid(row=row,column=1,sticky="ew",pady=3)
+        use_profile=tk.BooleanVar(value=False)
         host=tk.StringVar(value="")
         security=tk.StringVar(value="0")
         ttk.Label(tab,text="Mainframe color / security (optional)").grid(row=8,column=0,sticky="w")
@@ -848,7 +860,14 @@ class App(tk.Tk):
                 try:
                     n=lambda k:int(vars[k].get())
                     ps=vars["plan"].get().strip()
-                    t=programming_task(d,n("skill"),n("active"),n("storage"),int(ps) if ps else None,n("suite"),host.get() or None,int(security.get()))
+                    if use_profile.get():
+                        c=self.current_character()
+                        sk=c.skill("Computer (Programming)")
+                        t=programming_task(d,sk.dice,c.computer_active,c.computer_storage,int(ps) if ps else None,0 if c.host_color else c.suite,c.host_color or None,c.host_security)
+                        if sk.modifier():
+                            result+="\nDefaulting modifier: +"+str(sk.modifier())+" (confirm legal defaulting with GM)"
+                    else:
+                        t=programming_task(d,n("skill"),n("active"),n("storage"),int(ps) if ps else None,n("suite"),host.get() or None,int(security.get()))
                     result+=f"\nProgramming: TN {t.target}, {t.skill_dice} dice + {t.complementary_dice} complementary, {t.base_days} base days."
                 except ValueError as e: result+="\nProgramming: "+str(e)
                 result+="\n\nEligible options: "+", ".join(allowed_options(name.get()))
@@ -857,6 +876,7 @@ class App(tk.Tk):
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
+        ttk.Checkbutton(tab,text="Use current character profile",variable=use_profile,command=compute).grid(row=9,column=0,sticky="w")
         ttk.Button(tab,text="Calculate design",style="Primary.TButton",command=compute).grid(row=9,column=1,sticky="w",pady=8)
         compute()
 
