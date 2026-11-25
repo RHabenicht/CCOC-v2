@@ -687,7 +687,33 @@ class App(tk.Tk):
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
-        ttk.Button(tab,text="Calculate implant",style="Primary.TButton",command=compute).grid(row=4,column=1,sticky="w",pady=4)
+        def import_cranial():
+            from rules.legacy_implant import records,import_cranial as read_cranial
+            path=filedialog.askopenfilename(filetypes=[("Legacy CCOC XML","*.xml")])
+            if not path:return
+            try:
+                items=records(path)
+                if not items:raise ValueError("No original cranial cyberterminals found")
+                selection=simpledialog.askinteger("Cranial record","\n".join(f"{i}: {name}" for i,(_,name) in enumerate(items)),parent=self,minvalue=0,maxvalue=len(items)-1)
+                if selection is None:return
+                item=read_cranial(path,items[selection][0])
+                if not messagebox.askyesno("Review conversion","\n".join(item.warnings)+"\n\nReplace current deck configuration and clear inventory? The standard deck report remains a standard-component comparison; this page displays the cranial quote.",parent=self):return
+                self.programs.clear();self.accessories.clear();self.hardware.clear()
+                self.filter_active.set(False)
+                values=asdict(item.deck);values.update(values.pop("persona"));values["name"]=item.name
+                for key,value in values.items():self.vars[key].set(value)
+                self.metadata=item.metadata
+                self.attach_archive(path)
+                kind.set("Cranial")
+                icon.set(str(item.metadata.icon_cost(item.deck)))
+                storage.set("0")
+                self.refresh_hardware()
+                compute()
+            except Exception as e:messagebox.showerror("Cranial migration",str(e),parent=self)
+        buttons=ttk.Frame(tab)
+        buttons.grid(row=4,column=0,columnspan=2,sticky="w",pady=4)
+        ttk.Button(buttons,text="Calculate implant",style="Primary.TButton",command=compute).pack(side="left")
+        ttk.Button(buttons,text="Import legacy cranial",command=import_cranial).pack(side="left",padx=5)
         compute()
 
     def construction_tab(self):
