@@ -7,12 +7,16 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from rules.custom import CustomDeck
 from rules.persona import Persona
+from rules.deck_metadata import DeckMetadata
+from rules.hardware import Hardware
 
 @dataclass(frozen=True)
 class Imported:
     name:str
     deck:CustomDeck
     warnings:tuple[str,...]
+    metadata:DeckMetadata=DeckMetadata()
+    hardware:tuple[Hardware,...]=()
 
 def read_root(path):
     from rules.legacy_xml import read
@@ -58,15 +62,24 @@ def import_deck(path,index):
         warnings.append("No wired interface recorded; native estimate includes the standard wired interface.")
     masking=seen.get("masking")
     sass=masking is not None and bool(masking.get("SASS","").strip())
-    if sass:
-        warnings.append("SASS system list is not represented in native projects.")
-    if fitted("reality_filter"):
-        warnings.append("Reality-filter user and metaphor metadata are not represented.")
-    if fitted("icon"):
-        warnings.append("Legacy icon metadata and custom icon costs are not represented.")
+    rf=seen.get("reality_filter")
+    metadata=DeckMetadata(rating("icon"),masking.get("SASS","") if masking is not None else "",
+        rf.get("user","") if rf is not None else "",rf.get("metaphor","") if rf is not None else "")
+    hardware=[]
+    # Original format stores only device ratings for radio/cellular and
+    # no separate dish model for satellite or microwave interfaces.
+    for kind in ("cellular","radio","laser","maser"):
+        tag=kind+"_interface"
+        if fitted(tag):
+            try:
+                h=Hardware(kind,rating(tag,1))
+                h.quote(p.mpcp)
+                hardware.append(h)
+            except ValueError as e:
+                warnings.append(f"{tag}: retained in original XML ({e}).")
     supported={"mpcp","bod","evasion","masking","sensor","ASIST","IO_speed","hardening",
                "ICCM","response_increase","RAS_override","active_memory","storage_memory",
-               "matrix_interface","additional_FUPs","icon","reality_filter"}
+               "matrix_interface","additional_FUPs","icon","reality_filter"} | {h.kind+"_interface" for h in hardware}
     omitted=[c.tag for c in node if c.tag not in supported and (c.attrib or len(c))]
     if omitted:
         warnings.append("Unsupported fitted components omitted: "+", ".join(omitted))
@@ -76,4 +89,5 @@ def import_deck(path,index):
         rating("hardening"),rating("response_increase"),asist.get("rating")=="Hot",
         fitted("ICCM"),fitted("reality_filter"),fitted("RAS_override"),rating("additional_FUPs"),cable,sass)
     d.calculate()
-    return Imported(node.get("name","Untitled"),d,tuple(warnings))
+    warnings.extend(metadata.warnings(d))
+    return Imported(node.get("name","Untitled"),d,tuple(warnings),metadata,tuple(hardware))
