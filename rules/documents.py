@@ -25,7 +25,7 @@ def decode(text):
     data["persona"]=Persona(**data["persona"])
     deck=CustomDeck(**data)
     for f in fields(deck):
-        if f.name in ("hot","iccm","reality_filter","ras") and type(getattr(deck,f.name)) is not bool:
+        if f.name in ("hot","iccm","reality_filter","ras","sass") and type(getattr(deck,f.name)) is not bool:
             raise ValueError("Invalid boolean: "+f.name)
     deck.calculate()
     return obj["name"],deck
@@ -44,9 +44,10 @@ def legacy_inspect(path):
     data=Path(path).read_bytes()
     if len(data)>10_000_000:
         raise ValueError("Legacy file exceeds 10 MB")
-    if b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+    decoded=data.decode("utf-8-sig")
+    if "<!DOCTYPE" in decoded.upper() or "<!ENTITY" in decoded.upper():
         raise ValueError("DTD/entity declarations are unsupported")
-    root=ET.fromstring(data)
+    root=ET.fromstring(decoded)
     if root.tag!="paydata":
         raise ValueError("Not an original CCOC paydata document")
     return [(node.tag,node.get("name",""),node.get("cost","")) for node in root if node.tag!="datatrail"]
@@ -59,7 +60,7 @@ def deck_sheet(name,deck):
         f"Active {deck.active} Mp | Storage {deck.storage} Mp | I/O {deck.io}",
         f"Hardening {deck.hardening} | Response {deck.response} | ASIST {'Hot' if deck.hot else 'Cold'}",
         f"ICCM {deck.iccm} | Reality filter {deck.reality_filter} | RAS {deck.ras}",
-        f"Extra ports {deck.extra_ports} | Cable cost {deck.cable_cost}",
+        f"Extra ports {deck.extra_ports} | Cable cost {deck.cable_cost} | SASS {deck.sass}",
         f"Hardware: {q.hardware:,.2f} nuyen",f"Software: {q.software:,.2f} nuyen",
         f"Other: {q.other:,.2f} nuyen",f"Total: {q.total:,.2f} nuyen",
         "Partial implementation: unsupported construction options are excluded."])
