@@ -4,7 +4,11 @@
 AppId={{597D5729-710C-4711-9BC2-3DBE7F075498}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=CCOC-v2 project
+AppPublisher=RHabenicht
+VersionInfoCompany=RHabenicht
+VersionInfoDescription=CCOC-v2 for Shadowrun Third Edition
+VersionInfoProductName=CCOC-v2
+VersionInfoVersion=0.9.0.0
 AppPublisherURL=https://github.com/RHabenicht/CCOC-v2
 DefaultDirName={localappdata}\Programs\CCOC-v2
 DefaultGroupName=CCOC-v2
