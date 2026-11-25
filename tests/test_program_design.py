@@ -29,3 +29,10 @@ class DesignTests(unittest.TestCase):
     def test_memory(self):
         with self.assertRaises(ValueError):
             programming_task(design_utility("Browse",6),6,35,36)
+
+    def test_mainframe_resources(self):
+        d=design_utility("Browse",6)
+        t=programming_task(d,6,0,0,host_color="Green",host_security=10)
+        self.assertEqual((t.target,t.complementary_dice),(4,10))
+        with self.assertRaises(ValueError):
+            programming_task(d,6,0,0,host_color="Red",host_security=13)
