@@ -133,7 +133,7 @@ class App(tk.Tk):
             fields[key]=tk.StringVar(value=str(getattr(self.metadata,key)))
             ttk.Label(panel,text=label).grid(row=row,column=0,sticky="w",padx=(0,12),pady=5)
             ttk.Entry(panel,textvariable=fields[key],width=36).grid(row=row,column=1,sticky="ew",pady=5)
-        ttk.Label(panel,text="Descriptions are preserved in native files. Custom icon acquisition cost remains separate.",style="Muted.TLabel",wraplength=430).grid(row=4,column=0,columnspan=2,sticky="w",pady=8)
+        ttk.Label(panel,text="Descriptions are preserved in native files. A selected custom icon adds the price of a purchased installed object-code chip.",style="Muted.TLabel",wraplength=430).grid(row=4,column=0,columnspan=2,sticky="w",pady=8)
         def apply():
             try:
                 m=DeckMetadata(int(fields["icon_rating"].get()),fields["sass_systems"].get(),fields["reality_user"].get(),fields["reality_metaphor"].get())
@@ -306,7 +306,7 @@ class App(tk.Tk):
         def export_deck_snapshot():
             from rules.legacy_export import export_deck
             try:
-                raw,warnings=export_deck(self.project())
+                raw,warnings=export_deck(self.project(),include_programs=True)
                 if not messagebox.askyesno("Legacy deck snapshot","\n\n".join(warnings)+"\n\nExport a new XML file?",parent=self):return
                 p=filedialog.asksaveasfilename(defaultextension=".xml",filetypes=[("Legacy CCOC XML","*.xml")])
                 if p:
@@ -314,7 +314,7 @@ class App(tk.Tk):
             except (ValueError,TypeError,KeyError,OSError,ArithmeticError) as e:messagebox.showerror("Legacy deck export",str(e),parent=self)
         ttk.Separator(tab).pack(fill="x",pady=12)
         ttk.Label(tab,text="Interoperability export",style="Eyebrow.TLabel").pack(anchor="w")
-        ttk.Label(tab,text="Write the current standard custom deck in the original XML structure. Native project files remain the complete record.",wraplength=650).pack(anchor="w",pady=5)
+        ttk.Label(tab,text="Export the current standard custom deck and supported program inventory in the original XML structure. Native files remain the complete record.",wraplength=650).pack(anchor="w",pady=5)
         ttk.Button(tab,text="Export legacy deck XML",command=export_deck_snapshot).pack(anchor="w")
         self.refresh_archives()
 
