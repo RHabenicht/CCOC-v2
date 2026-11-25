@@ -1,7 +1,7 @@
 """CCOC-v2 preview desktop interface (Python 3.12 / Tk)."""
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
-from dataclasses import asdict
+from dataclasses import asdict,replace
 from pathlib import Path
 from rules.persona import Persona
 from rules.custom import CustomDeck
@@ -165,6 +165,8 @@ class App(tk.Tk):
         opts=tk.StringVar()
         stored=tk.BooleanVar(value=True)
         active=tk.BooleanVar(value=False)
+        packaging=tk.StringVar(value="source_and_object")
+        ttk.Combobox(form,textvariable=packaging,values=("source_and_object","object_only","occ","source_and_occ"),state="readonly",width=18).grid(row=2,column=2)
         ttk.Label(form,text="Program").grid(row=0,column=0,sticky="w")
         ttk.Combobox(form,textvariable=name,values=sorted(set(UTILITIES)|set(WORMS)),state="readonly",width=24).grid(row=0,column=1,sticky="ew")
         ttk.Label(form,text="Rating").grid(row=0,column=2)
@@ -180,7 +182,7 @@ class App(tk.Tk):
                     if item.strip():
                         k,sep,v=item.strip().partition("=")
                         options.append((k.strip(),int(v) if sep else None))
-                p=Program(name.get(),int(rating.get()),tuple(options),stored.get(),active.get())
+                p=Program(name.get(),int(rating.get()),tuple(options),stored.get(),active.get(),packaging=packaging.get())
                 p.metrics()
                 self.programs.append(p)
                 self.refresh_inventory()
@@ -230,6 +232,42 @@ class App(tk.Tk):
                 else: self.accessories.pop(i-len(self.programs))
                 self.refresh_inventory()
         ttk.Button(tools,text="Remove selected",command=remove).pack(side="left")
+        def edit_state():
+            sel=self.inventory_list.curselection()
+            if not sel: return
+            i=sel[0]
+            if i<len(self.programs):
+                p=self.programs[i]
+                v=simpledialog.askstring("Program memory","Enter stored, active, or both.",initialvalue="both" if p.stored and p.active else "stored" if p.stored else "active",parent=self)
+                if v is None: return
+                if v.lower() not in ("stored","active","both"):
+                    messagebox.showerror("Memory","Enter stored, active, or both."); return
+                self.programs[i]=replace(p,stored=v.lower() in ("stored","both"),active=v.lower() in ("active","both"))
+            else:
+                j=i-len(self.programs); a=self.accessories[j]
+                ports=simpledialog.askinteger("Accessory FUPs","FUPs per unit (0 if unconnected or hardwired)",initialvalue=a.ports_per_unit,minvalue=0,parent=self)
+                if ports is None: return
+                active=messagebox.askyesno("Accessory","Is this accessory active?")
+                self.accessories[j]=replace(a,ports_per_unit=ports,active=active)
+            self.refresh_inventory()
+        def import_groups():
+            from rules.legacy_groups import groups,convert
+            path=filedialog.askopenfilename(filetypes=[("Legacy CCOC XML","*.xml")])
+            if not path: return
+            try:
+                g=groups(path)
+                if not g: raise ValueError("No inventory groups found")
+                selection=simpledialog.askstring("Select groups","\n".join(f"{x.index}: {x.name} ({x.count} records)" for x in g)+"\nEnter comma-separated group indices. Legacy groups have no automatic deck association.",parent=self)
+                if selection is None: return
+                r=convert(path,[int(v.strip()) for v in selection.split(",") if v.strip()])
+                message=f"Attach {len(r.programs)} stored programs and {len(r.accessories)} unconnected accessories to this deck?\n\n"+"\n".join(r.warnings)
+                if not messagebox.askyesno("Review legacy conversion",message): return
+                self.programs.extend(r.programs)
+                self.accessories.extend(r.accessories)
+                self.refresh_inventory()
+            except Exception as e: messagebox.showerror("Legacy groups",str(e))
+        ttk.Button(tools,text="Edit state",command=edit_state).pack(side="left")
+        ttk.Button(tools,text="Import legacy groups",command=import_groups).pack(side="left")
         ttk.Button(tools,text="Recalculate",command=self.refresh_inventory).pack(side="left")
         ttk.Checkbutton(tools,text="Reality filter active",variable=self.filter_active,command=self.refresh_inventory).pack(side="left",padx=8)
         self.inventory_result=tk.Text(tab,height=7,wrap="word")
@@ -239,7 +277,7 @@ class App(tk.Tk):
     def refresh_inventory(self):
         self.inventory_list.delete(0,"end")
         for p in self.programs:
-            self.inventory_list.insert("end",f"Program: {p.name} {p.rating} | {p.metrics()[0]} Mp | stored={p.stored} active={p.active}")
+            self.inventory_list.insert("end",f"Program: {p.label or p.name} {p.rating} | {p.metrics()[0]} Mp | {p.packaging} | stored={p.stored} active={p.active}")
         for a in self.accessories:
             self.inventory_list.insert("end",f"Accessory: {a.quantity} × {a.name} @ {a.unit_cost}")
         try: value=summary(self.project())
