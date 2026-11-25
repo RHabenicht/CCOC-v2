@@ -6,6 +6,9 @@ from decimal import Decimal
 from rules.program_design import design_utility
 from rules.program_market import offer
 from rules.utilities import UTILITIES,WORMS
+from rules.worm_design import design_worm
+from rules.ic import MULTIPLIERS
+from rules.ic_design import design_ic
 
 @dataclass(frozen=True)
 class Program:
@@ -23,9 +26,12 @@ class Program:
         if self.name in UTILITIES:
             d=design_utility(self.name,self.rating,self.options)
             size,price=d.actual_mp,d.price
-        elif self.name in WORMS and not self.options:
-            d=offer(self.rating,WORMS[self.name])
-            size,price=d.size,d.price
+        elif self.name in WORMS:
+            d=design_worm(self.name,self.rating,self.options)
+            size,price=d.actual_mp,d.price
+        elif self.name in MULTIPLIERS:
+            d=design_ic(self.name,self.rating,self.options)
+            size,price=d.actual_mp,d.price
         else:
             raise ValueError("Unknown or unsupported program configuration")
         factors={"source_and_object":Decimal(1),"object_only":Decimal("0.75"),
@@ -82,8 +88,8 @@ def inventory(deck,programs=(),accessories=(),reality_filter_active=False,hardwa
         if p.stored: stored+=size
         if p.active:
             active+=size
-            if p.name in WORMS:
-                warnings.append(f"{p.name}: worm execution is not a normal active utility.")
+            if p.name in WORMS or p.name in MULTIPLIERS:
+                warnings.append(f"{p.name}: not a normal active utility.")
             if p.rating>effective:
                 warnings.append(f"{p.name} exceeds effective MPCP; reduce its running rating or unload it.")
     for a in accessories:
