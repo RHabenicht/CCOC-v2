@@ -56,10 +56,11 @@ def plan_component(task,mpcp,mode="self",encoder_rating=0,computer_memory=0,
         raise ValueError("Unknown acquisition mode")
     if hardwired: task=hardwire(task,external_cost)
     stages=[]
+    def target(n):return n if character is not None else max(2,n)
     design_required=task.design_target is not None or task.design_modifier is not None
     if design_required:
         tn=task.design_target if task.design_target is not None else mpcp//2+task.design_modifier
-        stages.append(Stage("Component design","Cyberterminal Design",max(2,tn),Fraction(mpcp*2)))
+        stages.append(Stage("Component design","Cyberterminal Design",target(tn),Fraction(mpcp*2)))
     elif cook_reduction or install_reduction or design_successes is not None:
         raise ValueError("No design test for this component")
     penalty=2 if design_required and design_successes==0 else 0
@@ -82,13 +83,13 @@ def plan_component(task,mpcp,mode="self",encoder_rating=0,computer_memory=0,
                 tn-=("Blue","Green","Orange","Red").index(host)+1
             if plan_successes is not None:
                 stages.append(Stage("Program plan","Cyberterminal Code Design",3 if 5<=r<=9 else 5 if r>=10 else 4,Fraction(r*m)))
-            stages.append(Stage("Programming","Computer (Programming)",max(2,tn),Fraction(size*8)))
+            stages.append(Stage("Programming","Computer (Programming)",target(tn),Fraction(size*8)))
         if acq.cook_required and task.cook:
             if (max(character.computer_active,character.computer_storage) if character else computer_memory)<size:
                 raise ValueError("Computer lacks required encoding memory")
             # Matrix pp. 54–55: blank OMC capacity must hold the entire program.
             chip_mp=size
-            stages.append(Stage("Chip encoding","Computer B/R",max(2,4+penalty-cook_reduction),
+            stages.append(Stage("Chip encoding","Computer B/R",target(4+penalty-cook_reduction),
                 Fraction(mpcp*8),Decimal(chip_mp*5),min(encoder_rating,computer_br_skill) if computer_br_skill is not None else encoder_rating))
         elif cook_reduction:
             raise ValueError("Cook reduction supplied without a cook stage")
@@ -97,7 +98,7 @@ def plan_component(task,mpcp,mode="self",encoder_rating=0,computer_memory=0,
     hours=Fraction(task.installation_time)*(8 if task.time_unit=="days" else 1)
     # Multi-skill installation is one stage; do not count its duration twice.
     for i,(skill,tn) in enumerate(task.installation_tests):
-        stages.append(Stage("Installation",skill,max(2,tn+penalty-install_reduction),
+        stages.append(Stage("Installation",skill,target(tn+penalty-install_reduction),
             hours if i==0 else Fraction(0),Decimal(task.parts_cost) if i==0 else Decimal(0)))
     warnings=[]
     if character is not None:
