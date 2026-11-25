@@ -16,6 +16,7 @@ from rules.inventory import Program,Accessory
 from rules.equipment import CATALOG
 from rules.hardware import Hardware,transmission
 from rules.legacy_archive import archive,restore
+from rules.deck_metadata import DeckMetadata
 from decimal import Decimal
 from desktop_theme import Workspace
 
@@ -33,6 +34,7 @@ class App(tk.Tk):
         self.accessories=[]
         self.hardware=[]
         self.legacy_archives=[]
+        self.metadata=DeckMetadata()
         self.filter_active=tk.BooleanVar(value=False)
         self.deck_tab()
         self.inventory_tab()
@@ -109,7 +111,7 @@ class App(tk.Tk):
             ttk.Checkbutton(features,text=label,variable=self.vars[key]).pack(side="left",padx=6)
         buttons=ttk.Frame(tab)
         buttons.grid(row=4,column=0,columnspan=2,sticky="ew",pady=(0,10))
-        for label,command in (("Calculate",self.calculate),("Inspect XML",self.inspect),("Import legacy deck",self.import_legacy),("Export sheet",self.export)):
+        for label,command in (("Calculate",self.calculate),("Details",self.edit_metadata),("Inspect XML",self.inspect),("Import legacy deck",self.import_legacy),("Export sheet",self.export)):
             ttk.Button(buttons,text=label,command=command,style="Primary.TButton" if label=="Calculate" else "TButton").pack(side="left",padx=(0,7))
         ttk.Label(tab,text="Configuration report",style="Eyebrow.TLabel").grid(row=5,column=0,columnspan=2,sticky="w",pady=(3,6))
         self.result=tk.Text(tab,height=12,wrap="word")
@@ -118,6 +120,31 @@ class App(tk.Tk):
         tab.columnconfigure(1,weight=1,uniform="deck")
         tab.rowconfigure(6,weight=1)
         self.calculate()
+
+    def edit_metadata(self):
+        dialog=tk.Toplevel(self)
+        dialog.title("Deck details")
+        dialog.transient(self)
+        dialog.grab_set()
+        panel=ttk.Frame(dialog,padding=18)
+        panel.pack(fill="both",expand=True)
+        fields={}
+        for row,(key,label) in enumerate((("icon_rating","Custom icon rating (0 = default)"),("sass_systems","SASS systems"),("reality_user","Reality-filter user"),("reality_metaphor","Reality-filter metaphor"))):
+            fields[key]=tk.StringVar(value=str(getattr(self.metadata,key)))
+            ttk.Label(panel,text=label).grid(row=row,column=0,sticky="w",padx=(0,12),pady=5)
+            ttk.Entry(panel,textvariable=fields[key],width=36).grid(row=row,column=1,sticky="ew",pady=5)
+        ttk.Label(panel,text="Descriptions are preserved in native files. Custom icon acquisition cost remains separate.",style="Muted.TLabel",wraplength=430).grid(row=4,column=0,columnspan=2,sticky="w",pady=8)
+        def apply():
+            try:
+                m=DeckMetadata(int(fields["icon_rating"].get()),fields["sass_systems"].get(),fields["reality_user"].get(),fields["reality_metaphor"].get())
+                m.warnings(self.current()[1])
+                self.metadata=m
+                self.calculate()
+                dialog.destroy()
+            except (ValueError,TypeError) as e:messagebox.showerror("Deck details",str(e),parent=dialog)
+        ttk.Button(panel,text="Save details",style="Primary.TButton",command=apply).grid(row=5,column=1,sticky="e")
+        ttk.Button(panel,text="Cancel",command=dialog.destroy).grid(row=5,column=0,sticky="w")
+        dialog.bind("<Escape>",lambda e:dialog.destroy())
 
     def convert_stock(self):
         self.vars["stock_model"].set("")
@@ -133,6 +160,7 @@ class App(tk.Tk):
         for k,v in values.items():
             self.vars[k].set(v)
         self.filter_active.set(False)
+        self.metadata=DeckMetadata()
         self.refresh_hardware()
         self.tabs.select(0)
 
@@ -180,6 +208,7 @@ class App(tk.Tk):
                 self.accessories=list(project.accessories)
                 self.hardware=list(project.hardware)
                 self.legacy_archives=list(project.legacy_archives)
+                self.metadata=project.metadata
                 self.refresh_archives()
                 self.filter_active.set(project.reality_filter_active)
                 values=asdict(d)
@@ -221,7 +250,8 @@ class App(tk.Tk):
                 self.vars[k].set(v)
             self.programs.clear()
             self.accessories.clear()
-            self.hardware.clear()
+            self.hardware=list(item.hardware)
+            self.metadata=item.metadata
             self.legacy_archives=[archive(path)]
             self.refresh_archives()
             self.filter_active.set(False)
@@ -239,7 +269,7 @@ class App(tk.Tk):
 
     def project(self):
         name,deck=self.current()
-        return Project(name,deck,tuple(self.programs),tuple(self.accessories),self.filter_active.get(),tuple(self.hardware),tuple(self.legacy_archives))
+        return Project(name,deck,tuple(self.programs),tuple(self.accessories),self.filter_active.get(),tuple(self.hardware),tuple(self.legacy_archives),self.metadata)
 
     def attach_archive(self,path):
         a=archive(path)
