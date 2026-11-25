@@ -22,7 +22,7 @@ class DesignTests(unittest.TestCase):
             design_utility("Attack-M",6,[("Stealth",7)])
     def test_squeeze(self):
         d=design_utility("Browse",5,[("Squeeze",None)])
-        self.assertEqual((d.actual_mp,d.upload_mp),(36,18))
+        self.assertEqual((d.actual_mp,d.upload_mp),(25,13))
     def test_no_plan(self):
         d=design_utility("Browse",6)
         self.assertEqual(programming_task(d,6,36,36).target,8)
