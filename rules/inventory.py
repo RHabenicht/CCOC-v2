@@ -1,0 +1,87 @@
+"""Deck inventory of programs and accessories, Matrix pp. 20, 56, 59, 61, 82–85, 169.
+Stored and active memory are tracked separately; loaded programs may retain a stored copy.
+"""
+from dataclasses import dataclass
+from decimal import Decimal
+from rules.program_design import design_utility
+from rules.program_market import offer
+from rules.utilities import UTILITIES,WORMS
+
+@dataclass(frozen=True)
+class Program:
+    name:str
+    rating:int
+    options:tuple=()
+    stored:bool=True
+    active:bool=False
+
+    def metrics(self):
+        if type(self.stored) is not bool or type(self.active) is not bool or not (self.stored or self.active):
+            raise ValueError("Program must be stored, active, or both")
+        if self.name in UTILITIES:
+            d=design_utility(self.name,self.rating,self.options)
+            return d.actual_mp,d.price
+        if self.name in WORMS and not self.options:
+            d=offer(self.rating,WORMS[self.name])
+            return d.size,d.price
+        raise ValueError("Unknown or unsupported program configuration")
+
+@dataclass(frozen=True)
+class Accessory:
+    name:str
+    unit_cost:Decimal
+    quantity:int=1
+    ports_per_unit:int=1
+    active:bool=True
+
+    def metrics(self):
+        if type(self.quantity) is not int or self.quantity<1 or type(self.ports_per_unit) is not int or self.ports_per_unit<0 or type(self.active) is not bool:
+            raise ValueError("Invalid accessory quantities")
+        cost=Decimal(str(self.unit_cost))
+        if not cost.is_finite() or cost<0 or not self.name.strip():
+            raise ValueError("Invalid accessory price or name")
+        return cost*self.quantity,self.quantity*self.ports_per_unit
+
+@dataclass(frozen=True)
+class InventoryResult:
+    storage_used:int
+    active_used:int
+    ports_used:int
+    active_accessories:int
+    software_cost:Decimal
+    equipment_cost:Decimal
+    total:Decimal
+    warnings:tuple[str,...]
+
+def inventory(deck,programs=(),accessories=(),reality_filter_active=False):
+    quote=deck.calculate()
+    if reality_filter_active and not deck.reality_filter:
+        raise ValueError("No reality filter installed")
+    effective=deck.persona.mpcp-int(reality_filter_active)
+    active=stored=ports=accessory_count=0
+    software=equipment=Decimal(0)
+    warnings=[]
+    if reality_filter_active:
+        p=deck.persona
+        if max(p.bod,p.evasion,p.masking,p.sensor)>effective or p.bod+p.evasion+p.masking+p.sensor>3*effective:
+            warnings.append("Reduce persona ratings while the reality filter is active.")
+    for p in programs:
+        size,price=p.metrics()
+        software+=price
+        if p.stored: stored+=size
+        if p.active:
+            active+=size
+            if p.name in WORMS:
+                warnings.append(f"{p.name}: worm execution is not a normal active utility.")
+            if p.rating>effective:
+                warnings.append(f"{p.name} exceeds effective MPCP; reduce its running rating or unload it.")
+    for a in accessories:
+        cost,used=a.metrics()
+        equipment+=cost
+        ports+=used
+        if a.active: accessory_count+=a.quantity
+    if stored>deck.storage: warnings.append("Storage memory exceeded.")
+    if active>deck.active: warnings.append("Active memory exceeded.")
+    if ports>deck.persona.mpcp+deck.extra_ports: warnings.append("Available FUPs exceeded.")
+    if accessory_count>2*deck.persona.mpcp: warnings.append("Active accessory limit exceeded.")
+    return InventoryResult(stored,active,ports,accessory_count,software,equipment,quote.total+software+equipment,tuple(warnings))
