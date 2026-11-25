@@ -306,7 +306,7 @@ class App(tk.Tk):
         def export_deck_snapshot():
             from rules.legacy_export import export_deck
             try:
-                raw,warnings=export_deck(self.project(),include_programs=True)
+                raw,warnings=export_deck(self.project(),include_programs=True,include_accessories=True)
                 if not messagebox.askyesno("Legacy deck snapshot","\n\n".join(warnings)+"\n\nExport a new XML file?",parent=self):return
                 p=filedialog.asksaveasfilename(defaultextension=".xml",filetypes=[("Legacy CCOC XML","*.xml")])
                 if p:
@@ -314,7 +314,7 @@ class App(tk.Tk):
             except (ValueError,TypeError,KeyError,OSError,ArithmeticError) as e:messagebox.showerror("Legacy deck export",str(e),parent=self)
         ttk.Separator(tab).pack(fill="x",pady=12)
         ttk.Label(tab,text="Interoperability export",style="Eyebrow.TLabel").pack(anchor="w")
-        ttk.Label(tab,text="Export the current standard custom deck and supported program inventory in the original XML structure. Native files remain the complete record.",wraplength=650).pack(anchor="w",pady=5)
+        ttk.Label(tab,text="Export the current standard custom deck and supported program and accessory inventory in the original XML structure. Native files remain the complete record.",wraplength=650).pack(anchor="w",pady=5)
         ttk.Button(tab,text="Export legacy deck XML",command=export_deck_snapshot).pack(anchor="w")
         self.refresh_archives()
 
@@ -382,7 +382,7 @@ class App(tk.Tk):
                 else:
                     if not ec.get().strip(): raise ValueError("Enter a GM-approved custom item price")
                     cost=Decimal(ec.get())
-                a=Accessory(en.get(),cost,int(eq.get()),int(ep.get()),ea.get())
+                a=Accessory(en.get(),cost,int(eq.get()),int(ep.get()),ea.get(),int(er.get()) if en.get() in CATALOG else None)
                 a.metrics()
                 self.accessories.append(a)
                 self.refresh_inventory()
