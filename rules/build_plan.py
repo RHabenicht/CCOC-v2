@@ -16,7 +16,7 @@ class Stage:
     target:int
     hours:Fraction
     cost:Decimal=Decimal(0)
-    complementary:int=0
+    bonus_dice:int=0
 
 @dataclass(frozen=True)
 class ComponentPlan:
@@ -29,10 +29,14 @@ class ComponentPlan:
 
 def plan_component(task,mpcp,mode="self",encoder_rating=0,computer_memory=0,
                    design_successes=None,cook_reduction=0,install_reduction=0,
-                   plan_successes=None,hardwired=False,external_cost=0):
+                   plan_successes=None,hardwired=False,external_cost=0,computer_br_skill=None):
     if type(mpcp) is not int or mpcp<1 or any(type(n) is not int or n<0 for n in
         (encoder_rating,computer_memory,cook_reduction,install_reduction)):
         raise ValueError("Invalid design or tool rating")
+    if computer_br_skill is not None and (type(computer_br_skill) is not int or computer_br_skill<0):
+        raise ValueError("Invalid Computer B/R skill")
+    if encoder_rating>8:
+        raise ValueError("Encoder rating exceeds published catalog")
     if design_successes is not None and (type(design_successes) is not int or design_successes<0):
         raise ValueError("Invalid design successes")
     if cook_reduction+install_reduction>(design_successes or 0)//2:
@@ -68,10 +72,10 @@ def plan_component(task,mpcp,mode="self",encoder_rating=0,computer_memory=0,
         if acq.cook_required and task.cook:
             if computer_memory<size:
                 raise ValueError("Computer lacks required encoding memory")
-            # p. 54: optical code capacity is twice the blank memory capacity.
-            chip_mp=(size+1)//2
+            # Matrix pp. 54–55: blank OMC capacity must hold the entire program.
+            chip_mp=size
             stages.append(Stage("Chip encoding","Computer B/R",max(2,4+penalty-cook_reduction),
-                Fraction(mpcp*8),Decimal(chip_mp*5),encoder_rating))
+                Fraction(mpcp*8),Decimal(chip_mp*5),min(encoder_rating,computer_br_skill) if computer_br_skill is not None else encoder_rating))
         elif cook_reduction:
             raise ValueError("Cook reduction supplied without a cook stage")
     elif mode!="self" or cook_reduction:
