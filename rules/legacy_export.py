@@ -24,7 +24,7 @@ def export_deck(project,include_programs=False):
     p=d.persona;m=p.mpcp
     k=SOFTWARE_MULTIPLIERS[min(m,10)]
     root=ET.Element("paydata")
-    deck=ET.SubElement(root,"cyberterminal",{"name":project.name,"cost":str(q.total)})
+    deck=ET.SubElement(root,"cyberterminal",{"name":project.name,"cost":str(q.total+project.metadata.icon_cost(d))})
     def add(tag,cost,rating=None,**attrs):
         values={"cost":str(cost)}
         if rating is not None:values["rating"]=str(rating)
@@ -37,6 +37,8 @@ def export_deck(project,include_programs=False):
         if r:
             attrs={"SASS":project.metadata.sass_systems} if tag=="masking" and d.sass and project.metadata.sass_systems else {}
             add(tag,software(hw,r),r,**attrs)
+    if project.metadata.icon_rating:
+        add("icon",project.metadata.icon_cost(d),project.metadata.icon_rating)
     add("ASIST",software(2 if d.hot else 1,m if d.hot else cold_asist_rating(m)),"Hot" if d.hot else "Cold")
     add("IO_speed",io_speed(d.io),d.io)
     if d.hardening:add("hardening",software(8,d.hardening),d.hardening)
@@ -52,8 +54,7 @@ def export_deck(project,include_programs=False):
         "Older CCOC versions may recalculate prices using their original formulas."]
     if d.sass and not project.metadata.sass_systems:
         warnings.append("SASS is enabled without a named system; old CCOC cannot preserve that state.")
-    if project.metadata.icon_rating:
-        warnings.append("Custom icon omitted because its separate acquisition cost is not recorded.")
+
     if include_programs:
         groups={}
         for item in project.programs:
