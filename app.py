@@ -42,6 +42,7 @@ class App(tk.Tk):
         self.implant_tab()
         self.program_tab()
         self.design_tab()
+        self.programming_tools_tab()
         self.frame_tab()
         self.ic_tab()
         self.upgrade_tab()
@@ -656,9 +657,15 @@ class App(tk.Tk):
             vars[key]=tk.StringVar(value=value)
             ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w")
             ttk.Entry(tab,textvariable=vars[key],width=43).grid(row=row,column=1,sticky="ew",pady=3)
+        host=tk.StringVar(value="")
+        security=tk.StringVar(value="0")
+        ttk.Label(tab,text="Mainframe color / security (optional)").grid(row=8,column=0,sticky="w")
+        hostbox=ttk.Frame(tab);hostbox.grid(row=8,column=1,sticky="w")
+        ttk.Combobox(hostbox,textvariable=host,values=("","Blue","Green","Orange","Red"),state="readonly",width=10).pack(side="left")
+        ttk.Entry(hostbox,textvariable=security,width=6).pack(side="left",padx=5)
         out=tk.Text(tab,wrap="word",height=12)
-        out.grid(row=9,column=0,columnspan=2,sticky="nsew")
-        tab.rowconfigure(9,weight=1)
+        out.grid(row=10,column=0,columnspan=2,sticky="nsew")
+        tab.rowconfigure(10,weight=1)
         tab.columnconfigure(1,weight=1)
         def compute():
             try:
@@ -673,7 +680,7 @@ class App(tk.Tk):
                 try:
                     n=lambda k:int(vars[k].get())
                     ps=vars["plan"].get().strip()
-                    t=programming_task(d,n("skill"),n("active"),n("storage"),int(ps) if ps else None,n("suite"))
+                    t=programming_task(d,n("skill"),n("active"),n("storage"),int(ps) if ps else None,n("suite"),host.get() or None,int(security.get()))
                     result+=f"\nProgramming: TN {t.target}, {t.skill_dice} dice + {t.complementary_dice} complementary, {t.base_days} base days."
                 except ValueError as e: result+="\nProgramming: "+str(e)
                 result+="\n\nEligible options: "+", ".join(allowed_options(name.get()))
@@ -682,7 +689,54 @@ class App(tk.Tk):
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
-        ttk.Button(tab,text="Calculate design",command=compute).grid(row=8,column=1,sticky="w",pady=8)
+        ttk.Button(tab,text="Calculate design",command=compute).grid(row=9,column=1,sticky="w",pady=8)
+        compute()
+
+    def programming_tools_tab(self):
+        from rules.programming_tools import suite,application,command_set,TeamMember,team_task
+        from rules.program_design import design_utility,plan,programming_task
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Programming tools")
+        mode=tk.StringVar(value="Programming suite")
+        ttk.Label(tab,text="Calculator").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=mode,values=("Programming suite","Application","Command set","Team programming"),state="readonly",width=25).grid(row=0,column=1,sticky="w")
+        vs={}
+        specs=(("rating","Base rating / command operations","5"),("multiplier","Application multiplier","2"),("coder","Self-coder rating (suite only)","0"),("skill","Programming skill","8"),("utility","Team utility name","Armor"),("members","Team rows: skill/active/storage/suite/task pool","5/400/400/2/0;2/400/400/2/0;8/400/400/2/0;7/400/400/2/0"),("plan","Plan successes (blank = none)","2"),("successes","Team programming successes","6"))
+        for row,(key,label,default) in enumerate(specs,1):
+            vs[key]=tk.StringVar(value=default)
+            ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w",pady=3)
+            ttk.Entry(tab,textvariable=vs[key],width=52).grid(row=row,column=1,sticky="ew",pady=3)
+        out=tk.Text(tab,height=12,wrap="word")
+        out.grid(row=10,column=0,columnspan=2,sticky="nsew",pady=5)
+        tab.columnconfigure(1,weight=1)
+        tab.rowconfigure(10,weight=1)
+        def compute():
+            try:
+                n=lambda k:int(vs[k].get())
+                typ=mode.get()
+                if typ=="Command set":
+                    q=command_set(n("rating"),n("skill"))
+                    result="\n".join(f"{k.replace('_',' ').title()}: {v}" for k,v in asdict(q).items())
+                    result+="\nCommand set size is rolled for each new design; record the result."
+                elif typ=="Team programming":
+                    d=design_utility(vs["utility"].get(),n("rating"))
+                    members=[TeamMember(*map(int,v.strip().split("/"))) for v in vs["members"].get().split(";") if v.strip()]
+                    q=team_task(d,members,int(vs["plan"].get()) if vs["plan"].get().strip() else None)
+                    result="\n".join(f"{k.replace('_',' ').title()}: {v}" for k,v in asdict(q).items())
+                    result+=f"\nMinimum labor per member: {q.days_per_member(n('successes'))} days"
+                else:
+                    d=suite(n("rating"),n("coder")) if typ=="Programming suite" else application(n("rating"),n("multiplier"))
+                    p=plan(d)
+                    result=f"Actual/design size: {d.actual_mp} / {d.design_mp} Mp\nPurchase: {d.price:,} nuyen\nPlan: TN {p.target}, {p.hours} hours, {p.memory_mp} Mp"
+                    if d.rating>n("skill"):
+                        result+="\nBase rating exceeds the programmer's skill."
+                    else:
+                        result+=f"\nBase programming: {d.design_mp} days."
+                    if typ=="Programming suite" and n("coder"):
+                        result+="\nSelf-coder doing more than half the work reduces the finished program rating by 1."
+            except (ValueError,KeyError,TypeError,ArithmeticError) as e: result=str(e)
+            out.configure(state="normal");out.delete("1.0","end");out.insert("1.0",result);out.configure(state="disabled")
+        ttk.Button(tab,text="Calculate",command=compute).grid(row=9,column=1,sticky="w",pady=5)
         compute()
 
     def frame_tab(self):
