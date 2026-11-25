@@ -1,5 +1,5 @@
 """Complete native deck project with inventory; reads version-1 deck files."""
-from dataclasses import dataclass,asdict
+from dataclasses import dataclass,asdict,replace
 from decimal import Decimal
 from pathlib import Path
 import json
@@ -24,7 +24,9 @@ class Project:
         if type(self.reality_filter_active) is not bool:
             raise ValueError("Invalid reality-filter state")
         self.metadata.warnings(self.deck)
-        return inventory(self.deck,self.programs,self.accessories,self.reality_filter_active,self.hardware)
+        result=inventory(self.deck,self.programs,self.accessories,self.reality_filter_active,self.hardware)
+        cost=self.metadata.icon_cost(self.deck)
+        return replace(result,total=result.total+cost,icon_cost=cost)
 
 def dumps(project):
     project.totals()
@@ -64,7 +66,7 @@ def summary(project):
         f"Active: {r.active_used}/{project.deck.active} Mp",
         f"FUPs: {r.ports_used}/{project.deck.persona.mpcp+project.deck.extra_ports}",
         f"Software: {r.software_cost:,.2f} nuyen | Equipment: {r.equipment_cost:,.2f} nuyen",
-        f"Additional hardware: {r.hardware_cost:,.2f} nuyen",
+        f"Additional hardware: {r.hardware_cost:,.2f} nuyen | Custom icon: {r.icon_cost:,.2f} nuyen",
         f"Total deck and inventory: {r.total:,.2f} nuyen",
         *["WARNING: "+w for w in (*r.warnings,*project.metadata.warnings(project.deck))],
         f"Icon rating: {project.metadata.icon_rating} | SASS systems: {project.metadata.sass_systems}",
