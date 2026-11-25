@@ -1,0 +1,35 @@
+name: Remove superseded preview artifacts
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/prune-preview-artifacts.yml'
+permissions:
+  actions: write
+  contents: read
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify newest installer and delete selected obsolete artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          keep=15061480182
+          gh api "repos/$GH_REPO/actions/artifacts/$keep" --jq 'select(.expired == false and .name == "CCOC-v2-Windows-x64-preview") | .id' | grep -Fx "$keep"
+          for id in 15059095116 15058956364 15058742585 15058989184; do
+            info=$(gh api "repos/$GH_REPO/actions/artifacts/$id")
+            name=$(jq -r '.name' <<< "$info")
+            if [[ "$name" != "CCOC-v2-Windows-x64-preview" ]]; then
+              echo "Refusing to delete unexpected artifact $id"
+              exit 1
+            fi
+            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"
+            echo "Deleted artifact $id"
+          done
+          echo "Preserved verified installer $keep"
