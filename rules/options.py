@@ -1,6 +1,5 @@
 """Program option eligibility and design rating changes, Matrix pp. 164–165.
-Percentage size adjustments are deliberately returned separately for review;
-this module does not silently assume an ordering of combined adjustments.
+Individual modifiers are composed by program_design according to Matrix p. 82.
 """
 from dataclasses import dataclass
 from fractions import Fraction
