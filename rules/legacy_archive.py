@@ -26,18 +26,13 @@ class LegacyArchive:
         return raw
 
 def validate(raw):
-    if len(raw)>LIMIT:
-        raise ValueError("Legacy file exceeds size limit")
-    s=raw.decode("utf-8-sig")
-    if "<!DOCTYPE" in s.upper() or "<!ENTITY" in s.upper():
-        raise ValueError("DTD/entity declarations are unsupported")
-    if ET.fromstring(s).tag!="paydata":
-        raise ValueError("Not a CCOC paydata document")
+    from rules.legacy_xml import parse
+    parse(raw)
 
 def archive(path):
     path=Path(path)
-    raw=path.read_bytes()
-    validate(raw)
+    from rules.legacy_xml import read
+    raw,_=read(path)
     return LegacyArchive(path.name,sha256(raw).hexdigest(),b64encode(raw).decode("ascii"))
 
 def restore(path,a):
