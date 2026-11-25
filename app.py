@@ -14,6 +14,7 @@ from rules.legacy import standard_decks,import_deck
 from rules.project import Project,save_project,load_project,summary
 from rules.inventory import Program,Accessory
 from rules.equipment import CATALOG
+from rules.hardware import Hardware,transmission
 from decimal import Decimal
 
 class App(tk.Tk):
@@ -26,11 +27,13 @@ class App(tk.Tk):
         self.tabs.pack(fill="both",expand=True,padx=12,pady=12)
         self.programs=[]
         self.accessories=[]
+        self.hardware=[]
         self.filter_active=tk.BooleanVar(value=False)
         self.deck_tab()
         self.inventory_tab()
         self.stock_tab()
         self.equipment_tab()
+        self.hardware_tab()
         self.construction_tab()
         self.deck_build_tab()
         self.assembly_tab()
@@ -98,12 +101,13 @@ class App(tk.Tk):
                 name,d=project.name,project.deck
                 self.programs=list(project.programs)
                 self.accessories=list(project.accessories)
+                self.hardware=list(project.hardware)
                 self.filter_active.set(project.reality_filter_active)
                 values=asdict(d)
                 values.update(values.pop("persona"))
                 values["name"]=name
                 for k,v in values.items(): self.vars[k].set(v)
-                self.refresh_inventory()
+                self.refresh_hardware()
             except (ValueError,OSError,TypeError,KeyError) as e: messagebox.showerror("Load failed",str(e))
 
     def inspect(self):
@@ -138,8 +142,9 @@ class App(tk.Tk):
                 self.vars[k].set(v)
             self.programs.clear()
             self.accessories.clear()
+            self.hardware.clear()
             self.filter_active.set(False)
-            self.refresh_inventory()
+            self.refresh_hardware()
             self.calculate()
             self.status.set("Legacy deck converted. Review warnings and save as a new native project.")
         except Exception as e:
@@ -153,7 +158,7 @@ class App(tk.Tk):
 
     def project(self):
         name,deck=self.current()
-        return Project(name,deck,tuple(self.programs),tuple(self.accessories),self.filter_active.get())
+        return Project(name,deck,tuple(self.programs),tuple(self.accessories),self.filter_active.get(),tuple(self.hardware))
 
     def inventory_tab(self):
         tab=ttk.Frame(self.tabs,padding=12)
@@ -343,6 +348,69 @@ class App(tk.Tk):
         tab.rowconfigure(6,weight=1)
         compute()
 
+    def hardware_tab(self):
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Interfaces")
+        kind=tk.StringVar(value="radio")
+        ttk.Label(tab,text="Hardware").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=kind,values=("cellular","laser","microwave","radio","satellite","maser","signal amplifier"),state="readonly",width=25).grid(row=0,column=1,sticky="w")
+        rating=tk.StringVar(value="4")
+        dish=tk.StringVar(value="")
+        cable=tk.StringVar(value="0")
+        amp=tk.StringVar(value="0")
+        for row,(label,var) in enumerate((("Device rating",rating),("Extension cable cost",cable),("Amplifier purchase cost",amp)),1):
+            ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w",pady=3)
+            ttk.Entry(tab,textvariable=var,width=12).grid(row=row,column=1,sticky="w")
+        ttk.Label(tab,text="Dish (microwave or satellite)").grid(row=4,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=dish,values=("","standard portable","large portable","fixed"),state="readonly").grid(row=4,column=1,sticky="w")
+        result=tk.StringVar()
+        def item():
+            h=Hardware(kind.get(),int(rating.get()),dish.get(),int(cable.get()),int(amp.get()))
+            m=self.current()[1].persona.mpcp
+            h.quote(m)
+            return h,m
+        def preview():
+            try:
+                h,m=item()
+                result.set(f"Custom order: {h.quote(m):,.2f} nuyen | Scratch parts: {h.task(m).parts_cost:,} nuyen")
+            except (ValueError,KeyError,ArithmeticError) as e: result.set(str(e))
+        def add():
+            try:
+                h,m=item()
+                self.hardware.append(h)
+                self.refresh_hardware()
+            except (ValueError,KeyError,ArithmeticError) as e: messagebox.showerror("Interface",str(e))
+        def remove():
+            sel=self.hardware_list.curselection()
+            if sel:
+                self.hardware.pop(sel[0])
+                self.refresh_hardware()
+        controls=ttk.Frame(tab)
+        controls.grid(row=5,column=0,columnspan=2,sticky="w",pady=6)
+        ttk.Button(controls,text="Preview",command=preview).pack(side="left")
+        ttk.Button(controls,text="Add to deck",command=add).pack(side="left")
+        ttk.Button(controls,text="Remove selected",command=remove).pack(side="left")
+        ttk.Button(controls,text="Refresh",command=self.refresh_hardware).pack(side="left")
+        ttk.Label(tab,textvariable=result,wraplength=720).grid(row=6,column=0,columnspan=2,sticky="w")
+        self.hardware_list=tk.Listbox(tab,exportselection=False,height=10)
+        self.hardware_list.grid(row=7,column=0,columnspan=2,sticky="nsew",pady=5)
+        tab.columnconfigure(1,weight=1)
+        tab.rowconfigure(7,weight=1)
+        self.refresh_hardware()
+        preview()
+
+    def refresh_hardware(self):
+        self.hardware_list.delete(0,"end")
+        try:
+            m=self.current()[1].persona.mpcp
+            for h in self.hardware:
+                try: value=f"{h.quote(m):,.2f} nuyen"
+                except ValueError as e: value=str(e)
+                self.hardware_list.insert("end",f"{h.kind.title()} {h.rating} | {h.dish} | {value}")
+        except ValueError:
+            for h in self.hardware: self.hardware_list.insert("end",h.kind)
+        self.refresh_inventory()
+
     def assembly_tab(self):
         from rules.assembly import cranial,software_acquisition,custom_order_adjustment
         tab=ttk.Frame(self.tabs,padding=12)
@@ -410,7 +478,7 @@ class App(tk.Tk):
                         key,value=item.split("=",1)
                         overrides[key.strip()]=value.strip()
                 name,d=self.current()
-                p=estimate(d,n("active"),n("storage"),n("memory"),n("encoder"),n("skill"),mode.get(),n("icon"),overrides)
+                p=estimate(d,n("active"),n("storage"),n("memory"),n("encoder"),n("skill"),mode.get(),n("icon"),overrides,self.hardware)
                 result=f"{name}: {p.cash_cost:,.2f} nuyen | {p.base_hours} base labor hours\nCustom-order comparison: {d.calculate().total:,.2f} nuyen\n"
                 for component in p.components:
                     result+=f"\n{component.name}: {component.cost:,.2f} nuyen / {component.base_hours} hours"
