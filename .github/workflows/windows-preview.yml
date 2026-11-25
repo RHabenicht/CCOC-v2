@@ -31,6 +31,12 @@ jobs:
           python -m pip install -r packaging/requirements-build.txt
           python -m PyInstaller --noconfirm --clean --windowed --name CCOC-v2 --version-file packaging/version_info.txt app.py
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
+      - name: Verify executable publisher metadata
+        shell: pwsh
+        run: |
+          $v = (Get-Item "dist\CCOC-v2\CCOC-v2.exe").VersionInfo
+          if ($v.CompanyName -ne "RHabenicht" -or $v.ProductName -ne "CCOC-v2") { throw "Unexpected application metadata" }
+          Write-Output "Executable publisher: $($v.CompanyName)"
       - name: Compile Inno Setup package
         shell: pwsh
         run: |
@@ -39,12 +45,14 @@ jobs:
             choco install innosetup -y --no-progress
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
           }
-          & $iscc packaging/CCOC-v2.iss
+          & $iscc /DAppName=CCOC-v2 packaging/CCOC-v2.iss
           if ($LASTEXITCODE -ne 0) { throw "Installer compiler failed" }
       - name: Install, launch and uninstall the actual package
         shell: pwsh
         run: |
           $setup = (Get-ChildItem dist-installer\*.exe | Select-Object -First 1).FullName
+          $v = (Get-Item $setup).VersionInfo
+          Write-Output "Installer PE CompanyName: $($v.CompanyName)"
           $dest = Join-Path $env:RUNNER_TEMP "CCOC-v2-installed"
           $flag = Join-Path $env:RUNNER_TEMP "ccoc-startup.txt"
           $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
@@ -53,6 +61,10 @@ jobs:
           if (!$p.WaitForExit(60000)) { $p.Kill(); throw "Startup test timed out" }
           if ($p.ExitCode -ne 0 -or !(Test-Path $flag)) { throw "Packaged application failed its startup test" }
           Get-Content $flag
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{597D5729-710C-4711-9BC2-3DBE7F075498}_is1"
+          $entry = Get-ItemProperty -LiteralPath $key
+          if ($entry.Publisher -ne "RHabenicht") { throw "Unexpected installed publisher" }
+          Write-Output "Installed product publisher: $($entry.Publisher)"
           $p = Start-Process -FilePath "$dest\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or (Test-Path "$dest\CCOC-v2.exe")) { throw "Uninstall failed" }
       - name: Installer checksum
