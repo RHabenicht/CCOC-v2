@@ -5,7 +5,7 @@ from dataclasses import asdict
 from pathlib import Path
 from rules.persona import Persona
 from rules.custom import CustomDeck
-from rules.stock import STOCK
+from rules.stock import STOCK,TERMINALS
 from rules.utilities import UTILITIES,WORMS
 from rules.ic import MULTIPLIERS
 from rules.program_market import offer
@@ -30,6 +30,7 @@ class App(tk.Tk):
         self.deck_tab()
         self.inventory_tab()
         self.stock_tab()
+        self.equipment_tab()
         self.construction_tab()
         self.deck_build_tab()
         self.assembly_tab()
@@ -206,7 +207,11 @@ class App(tk.Tk):
         ttk.Checkbutton(form,text="Active",variable=ea).grid(row=6,column=2)
         def add_accessory():
             try:
-                cost=Decimal(ec.get()) if ec.get().strip() else CATALOG[en.get()].cost(int(er.get()))
+                if en.get() in CATALOG:
+                    cost=CATALOG[en.get()].cost(int(er.get()),ec.get() if ec.get().strip() else None)
+                else:
+                    if not ec.get().strip(): raise ValueError("Enter a GM-approved custom item price")
+                    cost=Decimal(ec.get())
                 a=Accessory(en.get(),cost,int(eq.get()),int(ep.get()),ea.get())
                 a.metrics()
                 self.accessories.append(a)
@@ -256,6 +261,49 @@ class App(tk.Tk):
         for d in STOCK:
             tree.insert("","end",values=(d.name,d.mpcp,d.hardening,d.active,d.storage,d.io,d.response,f"{d.price:,}",f"{d.availability}/{d.availability_days}d"))
         tree.pack(fill="both",expand=True)
+        ttk.Label(tab,text="Legal low-end cyberterminals (published stock defaults)").pack(anchor="w",pady=(10,3))
+        cols2=("name","mpcp","bod","sensor","active","storage","io","price")
+        low=ttk.Treeview(tab,columns=cols2,show="headings",height=6)
+        for key in cols2:
+            low.heading(key,text=key.title())
+            low.column(key,width=180 if key=="name" else 75,anchor="w" if key=="name" else "e")
+        for d in TERMINALS:
+            low.insert("","end",values=(d.name,d.mpcp,d.bod,d.sensor,d.active,d.storage,d.io,f"{d.price:,}"))
+        low.pack(fill="both",expand=True)
+        ttk.Label(tab,text="Cold ASIST; always available; Street Index 0.5. Some published default persona ratings exceed custom-building limits.",wraplength=750).pack(anchor="w",pady=5)
+
+    def equipment_tab(self):
+        from rules.build_plan import ENCODERS
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Equipment")
+        name=tk.StringVar(value="Keyboard")
+        rating=tk.StringVar(value="0")
+        price=tk.StringVar(value="")
+        ttk.Label(tab,text="Catalog entry").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=name,values=sorted(CATALOG),state="readonly",width=40).grid(row=0,column=1,sticky="w")
+        for i,(label,var) in enumerate((("Rating / quantity / Mp",rating),("Variable price (optional)",price)),1):
+            ttk.Label(tab,text=label).grid(row=i,column=0,sticky="w",pady=4)
+            ttk.Entry(tab,textvariable=var).grid(row=i,column=1,sticky="w")
+        out=tk.StringVar()
+        def compute():
+            try:
+                q=CATALOG[name.get()].market(int(rating.get()),price.get() or None)
+                out.set(f"{q.price:,.2f} nuyen | Availability {q.availability} | Street Index {q.street_index if q.street_index is not None else 'N/A'} | {q.legality}")
+            except (ValueError,ArithmeticError,KeyError) as e: out.set(str(e))
+        ttk.Button(tab,text="Market quote",command=compute).grid(row=3,column=1,sticky="w",pady=5)
+        ttk.Label(tab,textvariable=out,wraplength=720).grid(row=4,column=0,columnspan=2,sticky="w",pady=6)
+        ttk.Label(tab,text="Optical chip encoders (blank OMC: 5 nuyen per Mp)").grid(row=5,column=0,columnspan=2,sticky="w",pady=(12,4))
+        cols=("model","rating","price","availability","index")
+        t=ttk.Treeview(tab,columns=cols,show="headings",height=9)
+        for key in cols:
+            t.heading(key,text=key.title())
+            t.column(key,width=190 if key=="model" else 105,anchor="w")
+        for model,r,cost,av,idx in ENCODERS:
+            t.insert("","end",values=(model,r,f"{cost:,}",av,idx))
+        t.grid(row=6,column=0,columnspan=2,sticky="nsew")
+        tab.columnconfigure(1,weight=1)
+        tab.rowconfigure(6,weight=1)
+        compute()
 
     def assembly_tab(self):
         from rules.assembly import cranial,software_acquisition,custom_order_adjustment
