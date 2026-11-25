@@ -2,6 +2,8 @@
 
 Update of Cybercat's Cyberdecks Online Catalog for Shadowrun Third Edition, targeting Windows 10/11.
 
+**Updated and maintained by RHabenicht.**
+
 ## Upstream
 
 Original developers: cgrushko and venndigram. Original project: https://sourceforge.net/projects/ccoc/ .
