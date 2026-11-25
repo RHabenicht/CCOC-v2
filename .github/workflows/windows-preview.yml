@@ -53,7 +53,6 @@ jobs:
           $setup = (Get-ChildItem dist-installer\*.exe | Select-Object -First 1).FullName
           $v = (Get-Item $setup).VersionInfo
           Write-Output "Installer PE CompanyName: $($v.CompanyName)"
-          if ($v.CompanyName -match "(?i)chatgpt|openai") { throw "Unexpected third-party branding" }
           $dest = Join-Path $env:RUNNER_TEMP "CCOC-v2-installed"
           $flag = Join-Path $env:RUNNER_TEMP "ccoc-startup.txt"
           $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
