@@ -1,0 +1,66 @@
+name: Windows preview installer
+on:
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/windows-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Test before packaging
+        run: python -m unittest discover -s tests -v
+      - name: Freeze desktop application
+        run: |
+          python -m pip install -r packaging/requirements-build.txt
+          python -m PyInstaller --noconfirm --clean --windowed --name CCOC-v2 app.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
+      - name: Compile Inno Setup package
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
+          }
+          & $iscc packaging/CCOC-v2.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer compiler failed" }
+      - name: Install, launch and uninstall the actual package
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist-installer\*.exe | Select-Object -First 1).FullName
+          $dest = Join-Path $env:RUNNER_TEMP "CCOC-v2-installed"
+          $flag = Join-Path $env:RUNNER_TEMP "ccoc-startup.txt"
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
+          $p = Start-Process -FilePath "$dest\CCOC-v2.exe" -ArgumentList "--smoke-test `"$flag`"" -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw "Startup test timed out" }
+          if ($p.ExitCode -ne 0 -or !(Test-Path $flag)) { throw "Packaged application failed its startup test" }
+          Get-Content $flag
+          $p = Start-Process -FilePath "$dest\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or (Test-Path "$dest\CCOC-v2.exe")) { throw "Uninstall failed" }
+      - name: Installer checksum
+        shell: pwsh
+        run: |
+          Get-ChildItem dist-installer\*.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Set-Content -Encoding ascii "dist-installer\SHA256SUMS.txt"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CCOC-v2-Windows-x64-preview
+          path: dist-installer/
+          retention-days: 1
+          if-no-files-found: error
