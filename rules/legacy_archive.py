@@ -42,5 +42,6 @@ def archive(path):
 
 def restore(path,a):
     path=Path(path)
+    raw=a.bytes()
     with path.open("xb") as output:
-        output.write(a.bytes())
+        output.write(raw)
