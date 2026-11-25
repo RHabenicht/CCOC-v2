@@ -2,7 +2,7 @@
 Times are base labor, not promised completion. Skill rolls and failures are
 resolved separately. Separate hardware prices are supplied by the caller.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass,replace
 from decimal import Decimal
 from fractions import Fraction
 from rules.construction import Task
@@ -17,6 +17,8 @@ class Stage:
     hours:Fraction
     cost:Decimal=Decimal(0)
     bonus_dice:int=0
+    skill_dice:int|None=None
+    complementary_dice:int=0
 
 @dataclass(frozen=True)
 class ComponentPlan:
@@ -26,10 +28,17 @@ class ComponentPlan:
     base_hours:Fraction
     software_mp:int
     chip_mp:int
+    warnings:tuple[str,...]=()
 
 def plan_component(task,mpcp,mode="self",encoder_rating=0,computer_memory=0,
                    design_successes=None,cook_reduction=0,install_reduction=0,
-                   plan_successes=None,hardwired=False,external_cost=0,computer_br_skill=None):
+                   plan_successes=None,hardwired=False,external_cost=0,computer_br_skill=None,
+                   character=None):
+    if character is not None:
+        character.validate()
+        encoder_rating=character.encoder
+        computer_memory=min(character.computer_active,character.computer_storage)
+        computer_br_skill=character.skill("Computer B/R").dice
     if type(mpcp) is not int or mpcp<1 or any(type(n) is not int or n<0 for n in
         (encoder_rating,computer_memory,cook_reduction,install_reduction)):
         raise ValueError("Invalid design or tool rating")
@@ -62,15 +71,20 @@ def plan_component(task,mpcp,mode="self",encoder_rating=0,computer_memory=0,
         acq=software_acquisition(r,m,mode)
         software_cost=acq.software_cost
         if mode=="self":
-            if computer_memory<size:
+            host=character.host_color if character else ""
+            if not host and computer_memory<size:
                 raise ValueError("Computer lacks required programming memory")
             tn=r+(2 if plan_successes is None else -plan_successes)+penalty
-            if computer_memory>=size*2: tn-=2
+            if host or computer_memory>=size*2: tn-=2
+            if host:
+                if character.host_security>2*character.skill('Computer (Programming)').dice:
+                    raise ValueError('Host security exceeds programming access limit')
+                tn-=("Blue","Green","Orange","Red").index(host)+1
             if plan_successes is not None:
-                stages.append(Stage("Program plan","Cyberterminal Code Design",3 if 5<=r<=9 else 4,Fraction(r*m)))
+                stages.append(Stage("Program plan","Cyberterminal Code Design",3 if 5<=r<=9 else 5 if r>=10 else 4,Fraction(r*m)))
             stages.append(Stage("Programming","Computer (Programming)",max(2,tn),Fraction(size*8)))
         if acq.cook_required and task.cook:
-            if computer_memory<size:
+            if (max(character.computer_active,character.computer_storage) if character else computer_memory)<size:
                 raise ValueError("Computer lacks required encoding memory")
             # Matrix pp. 54–55: blank OMC capacity must hold the entire program.
             chip_mp=size
@@ -85,8 +99,38 @@ def plan_component(task,mpcp,mode="self",encoder_rating=0,computer_memory=0,
     for i,(skill,tn) in enumerate(task.installation_tests):
         stages.append(Stage("Installation",skill,max(2,tn+penalty-install_reduction),
             hours if i==0 else Fraction(0),Decimal(task.parts_cost) if i==0 else Decimal(0)))
+    warnings=[]
+    if character is not None:
+        from rules.character import tool_bonus
+        from rules.programming import maximum_rating
+        adjusted=[]
+        for stage in stages:
+            sk=character.skill(stage.skill)
+            if sk.dice==0:
+                warnings.append(f"{stage.name}: no dice assigned to {stage.skill}.")
+            modifier=sk.modifier()
+            comp=0
+            if stage.name=="Programming":
+                persona=task.name in ("Bod","Evasion","Masking","Sensor")
+                if task.software_rating>maximum_rating(sk.dice,persona):
+                    warnings.append("Software rating exceeds character's programming skill limit.")
+                comp=character.host_security if character.host_color else min(sk.dice,character.suite)
+                if character.host_color:
+                    warnings.append("Mainframe access charges are separate: "+str(character.host_security*100)+" nuyen per day.")
+            if stage.name=="Installation":
+                for requirement in task.tools:
+                    category,level=requirement.split(" ",1)
+                    # Biotech tools apply to the cybernetics test; shared
+                    # microtronics tools apply to both hardware tests.
+                    if category.lower()=="biotech" and stage.skill!="Computer (Cybernetics)":continue
+                    if category.lower()=="microtronics" and stage.skill=="Computer (Cybernetics)" and any(t.startswith("Biotech ") for t in task.tools):continue
+                    available=getattr(character,category.lower())
+                    try:modifier+=tool_bonus(level.title(),available)
+                    except ValueError:warnings.append(f"{stage.name}: requires {requirement}; profile has {available}.")
+            adjusted.append(replace(stage,target=max(2,stage.target+modifier),skill_dice=sk.dice,complementary_dice=comp))
+        stages=adjusted
     return ComponentPlan(task.name,tuple(stages),software_cost+sum((s.cost for s in stages),Decimal(0)),
-        sum((s.hours for s in stages),Fraction(0)),size,chip_mp)
+        sum((s.hours for s in stages),Fraction(0)),size,chip_mp,tuple(dict.fromkeys(warnings)))
 
 ENCODERS=(
     ("Sony Encoder I",0,500,"4/24 hrs","1"),
