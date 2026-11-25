@@ -35,8 +35,8 @@ def deck_tasks(deck,active_omc_cost,storage_omc_cost,icon_rating=1):
 
 def estimate(deck,active_omc_cost,storage_omc_cost,computer_memory=4096,
              encoder_rating=0,computer_br_skill=None,mode="self",icon_rating=1,
-             component_modes=None):
-    tasks=deck_tasks(deck,active_omc_cost,storage_omc_cost,icon_rating)
+             component_modes=None,hardware=()):
+    tasks=deck_tasks(deck,active_omc_cost,storage_omc_cost,icon_rating)+tuple(h.task(deck.persona.mpcp) for h in hardware)
     choices=component_modes or {}
     if not set(choices).issubset({t.name for t in tasks if t.software_rating is not None}):
         raise ValueError("Unknown software component acquisition override")
