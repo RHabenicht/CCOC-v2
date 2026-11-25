@@ -4,7 +4,7 @@ Core option size changes apply to the core; payload programs retain their own si
 from dataclasses import dataclass
 from math import ceil
 from rules.program_design import Design
-from rules.ic import ic_size
+from rules.ic import ic_size,MULTIPLIERS
 from rules.ic_design import ic_option_sizes
 from rules.program_market import offer
 
@@ -25,6 +25,7 @@ class FrameResult:
     core_price:int=0
     availability:int=0
     availability_days:int=0
+    payload_price:int=0
 
 def frame(kind,core,skill,persona,pilot,extra_dice,payload,utilities=(),core_options=()):
     if kind not in ("Dumb","Smart","Agent"):
@@ -76,7 +77,8 @@ def frame(kind,core,skill,persona,pilot,extra_dice,payload,utilities=(),core_opt
         personapoints-sum(persona),points-spent,
         None if kind=="Dumb" else core,None if kind=="Dumb" else 1+extra_dice,
         core if kind=="Agent" else 0,used,avg,2*avg**2 if avg else 0,
-        design,upload,design*(base.price//base.size),base.availability*double,base.days*double)
+        design,upload,design*(base.price//base.size),base.availability*double,base.days*double,
+        sum(u.price for u in utilities))
 
 @dataclass(frozen=True)
 class ConstructResult:
@@ -88,6 +90,7 @@ class ConstructResult:
     core_price:int=0
     availability:int=0
     availability_days:int=0
+    payload_price:int=0
 
 def construct(core,skill,security_value,security_color,programs=(),core_options=()):
     if any(type(n) is not int or n<1 for n in (core,skill,security_value)) or core>min(skill,security_value):
@@ -104,4 +107,5 @@ def construct(core,skill,security_value,security_color,programs=(),core_options=
     base=offer(core,3)
     return ConstructResult(size,size+sum(ic_size(n,r) for n,r in programs),core*2-used,
         ("Blue","Green","Orange","Red").index(security_color),design,
-        design*(base.price//base.size),2*base.availability,2*base.days)
+        design*(base.price//base.size),2*base.availability,2*base.days,
+        sum(offer(r, MULTIPLIERS[n]).price for n,r in programs))
