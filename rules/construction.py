@@ -90,3 +90,51 @@ def maser(mpcp_rating):
     m=positive(mpcp_rating)
     return Task("Maser interface",0,None,None,False,m+4,"hours",
         (("Computer B/R",m),("Electronics B/R",4)),3000,("Microtronics kit",))
+
+def response_increase(mpcp_rating,rating):
+    m,r=positive(mpcp_rating),positive(rating)
+    if r>min(3,m//4):
+        raise ValueError("Response Increase exceeds maximum")
+    return Task("Response Increase",1,m,2*r,True,m+r,"hours",
+        (("Computer B/R",2*r),),135*r,("Microtronics shop",))
+
+def memory(mp,omc_cost,active=True):
+    size=positive(mp)
+    if type(omc_cost) is not int or omc_cost<0:
+        raise ValueError("Invalid optical memory chip cost")
+    parts=omc_cost+((3*size+1)//2 if active else (size+1)//2)
+    return Task("Active memory" if active else "Storage memory",None,None,None,False,
+        (size+199)//200,"hours",(("Computer B/R",4),),parts,("Microtronics kit",))
+
+def matrix_interface(cable_cost):
+    if type(cable_cost) is not int or cable_cost<0:
+        raise ValueError("Invalid cable cost")
+    return Task("Matrix interface",None,None,None,False,1,"hours",
+        (("Computer B/R",4),),35+cable_cost,("Microtronics kit",))
+
+def wireless(mpcp_rating,kind,device_rating,device_cost,dish_cost=0):
+    m,r=positive(mpcp_rating),positive(device_rating)
+    if r>m or any(type(n) is not int or n<0 for n in (device_cost,dish_cost)):
+        raise ValueError("Invalid interface device")
+    if kind in ("cellular","radio","satellite"):
+        modifier={"cellular":1,"radio":0,"satellite":2}[kind]
+        duration=m+r
+        tn=r
+        parts=35*r*r+device_cost+(dish_cost if kind=="satellite" else 0)
+    elif kind in ("laser","microwave"):
+        modifier=int(kind=="microwave")
+        duration=m+4
+        tn=4
+        parts=560+device_cost+(dish_cost if kind=="microwave" else 0)
+    else:
+        raise ValueError("Unknown wireless interface")
+    return Task(kind.title()+" interface",modifier,None,None,False,duration,"hours",
+        (("Computer B/R",m),("Electronics B/R",tn)),parts,
+        ("Microtronics shop" if kind in ("satellite","microwave") else "Microtronics kit",))
+
+def signal_amplifier(rating,cost):
+    r=positive(rating)
+    if type(cost) is not int or cost<0:
+        raise ValueError("Invalid amplifier cost")
+    return Task("Signal amplifier",None,None,None,False,1,"hours",
+        (("Computer B/R",4),("Electronics B/R",r)),35+cost,("Microtronics kit",))
