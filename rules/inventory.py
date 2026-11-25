@@ -62,8 +62,9 @@ class InventoryResult:
     equipment_cost:Decimal
     total:Decimal
     warnings:tuple[str,...]
+    hardware_cost:Decimal=Decimal(0)
 
-def inventory(deck,programs=(),accessories=(),reality_filter_active=False):
+def inventory(deck,programs=(),accessories=(),reality_filter_active=False,hardware=()):
     quote=deck.calculate()
     if reality_filter_active and not deck.reality_filter:
         raise ValueError("No reality filter installed")
@@ -94,4 +95,11 @@ def inventory(deck,programs=(),accessories=(),reality_filter_active=False):
     if active>deck.active: warnings.append("Active memory exceeded.")
     if ports>deck.persona.mpcp+deck.extra_ports: warnings.append("Available FUPs exceeded.")
     if accessory_count>2*deck.persona.mpcp: warnings.append("Active accessory limit exceeded.")
-    return InventoryResult(stored,active,ports,accessory_count,software,equipment,quote.total+software+equipment,tuple(warnings))
+    hardware_cost=sum((h.quote(deck.persona.mpcp) for h in hardware),Decimal(0))
+    for h in hardware:
+        if h.kind in ("cellular","radio","laser","microwave","satellite","maser"):
+            link=h.kind.title()+" Link"
+            if not any(p.name==link for p in programs):
+                warnings.append(f"{h.kind.title()} interface requires {link} for use.")
+    return InventoryResult(stored,active,ports,accessory_count,software,equipment,
+        quote.total+software+equipment+hardware_cost,tuple(warnings),hardware_cost)
