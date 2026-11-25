@@ -1,0 +1,29 @@
+name: Import exact upstream source
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-upstream.yml'
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify original source
+        shell: bash
+        run: |
+          if [ -d upstream/1.61 ]; then
+            echo 'Original source already present'
+            exit 0
+          fi
+          curl -fL --retry 2 --max-time 90 'https://downloads.sourceforge.net/project/ccoc/ccoc/1.61/ccoc-161-source.zip' -o "$RUNNER_TEMP/ccoc.zip"
+          python3 tools/import_upstream.py "$RUNNER_TEMP/ccoc.zip"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f upstream/1.61
+          git commit -m 'Preserve original CCOC 1.61 source and MPL 1.1 license'
+          git push origin HEAD:main
