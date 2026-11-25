@@ -18,9 +18,8 @@ class ICDesign:
     availability:int
     days:int
 
-def design_ic(name,rating,options=()):
-    multiplier=MULTIPLIERS[name]
-    base=offer(rating,multiplier)
+def ic_option_sizes(name,rating,multiplier,options=()):
+    offer(rating,multiplier)
     options=tuple(options)
     names=[n for n,_ in options]
     if len(set(names))!=len(names):
@@ -52,4 +51,10 @@ def design_ic(name,rating,options=()):
     size=max(1,rating+delta)**2*multiplier
     actual=max(1,ceil(size*actual_factor))
     design=max(1,ceil(size*design_factor))
+    return actual,design
+
+def design_ic(name,rating,options=()):
+    multiplier=MULTIPLIERS[name]
+    base=offer(rating,multiplier)
+    actual,design=ic_option_sizes(name,rating,multiplier,options)
     return ICDesign(name,rating,actual,design,design*(base.price//base.size),2*base.availability,2*base.days)
