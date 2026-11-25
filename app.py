@@ -239,7 +239,25 @@ class App(tk.Tk):
             index=simpledialog.askinteger("Select legacy record",options+"\n\nEnter the record number.",parent=self,minvalue=0)
             if index is None:
                 return
-            item=import_deck(path,index)
+            from rules.legacy import missing_hardware
+            overrides={}
+            for kind,rating in missing_hardware(path,index):
+                if not messagebox.askyesno("Complete legacy hardware",f"The original {kind} record is incomplete. Supply its missing specifications? Otherwise it remains in the archived XML.",parent=self):
+                    continue
+                if not rating:
+                    rating=simpledialog.askinteger("Hardware rating",f"Original {kind} rating",parent=self,minvalue=1)
+                    if rating is None:continue
+                if kind=="signal amplifier":
+                    cost=simpledialog.askinteger("Amplifier cost","Original amplifier purchase price in nuyen",parent=self,minvalue=1)
+                    if cost is None:continue
+                    overrides[kind]=Hardware(kind,rating,amplifier_cost=cost)
+                else:
+                    dish=simpledialog.askstring("Dish specification","Enter standard portable, large portable, or fixed.",parent=self)
+                    if dish is None:continue
+                    cable=simpledialog.askinteger("Extension cable","Enter the cable cost in nuyen.",parent=self,minvalue=0,initialvalue=0)
+                    if cable is None:continue
+                    overrides[kind]=Hardware(kind,rating,dish.strip().lower(),cable)
+            item=import_deck(path,index,overrides)
             msg="\n".join(item.warnings)+"\n\nLoad this partial conversion into the editor? The original XML will be unchanged."
             if not messagebox.askyesno("Legacy conversion warnings",msg):
                 return
