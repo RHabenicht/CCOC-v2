@@ -23,6 +23,7 @@ class App(tk.Tk):
         self.deck_tab()
         self.stock_tab()
         self.construction_tab()
+        self.assembly_tab()
         self.program_tab()
         self.design_tab()
         self.frame_tab()
@@ -141,6 +142,46 @@ class App(tk.Tk):
         for d in STOCK:
             tree.insert("","end",values=(d.name,d.mpcp,d.hardening,d.active,d.storage,d.io,d.response,f"{d.price:,}",f"{d.availability}/{d.availability_days}d"))
         tree.pack(fill="both",expand=True)
+
+    def assembly_tab(self):
+        from rules.assembly import cranial,software_acquisition,custom_order_adjustment
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Assembly / C2")
+        kind=tk.StringVar(value="Active memory")
+        rating=tk.StringVar(value="250")
+        price=tk.StringVar(value="0")
+        ttk.Label(tab,text="Cranial component").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=kind,values=("Active memory","External jackpoint","MPCP","Hardening","Cold ASIST","Hot ASIST","ICCM","Icon","I/O","Persona chip","Reality filter","Response Increase"),state="readonly",width=28).grid(row=0,column=1,sticky="w",pady=4)
+        for i,(label,var) in enumerate((("Rating / memory Mp",rating),("Standard construction cost",price)),1):
+            ttk.Label(tab,text=label).grid(row=i,column=0,sticky="w")
+            ttk.Entry(tab,textvariable=var).grid(row=i,column=1,sticky="w",pady=4)
+        out=tk.StringVar()
+        def calc():
+            try:
+                c=cranial(kind.get(),int(rating.get()),price.get())
+                out.set(f"Essence: {c.essence} | Cost: {c.cost:,.2f} nuyen\nAvailability: {c.availability} | Street Index: {c.street_index} | Legality: {c.legality}")
+            except (ValueError,ArithmeticError) as e: out.set(str(e))
+        ttk.Button(tab,text="Calculate C2 component",command=calc).grid(row=3,column=1,sticky="w",pady=6)
+        ttk.Label(tab,textvariable=out,wraplength=700).grid(row=4,column=0,columnspan=2,sticky="w",pady=8)
+        ttk.Separator(tab).grid(row=5,column=0,columnspan=2,sticky="ew",pady=12)
+        pr=tk.StringVar(value="6")
+        mult=tk.StringVar(value="3")
+        mode=tk.StringVar(value="precooked")
+        for i,(label,var) in enumerate((("Software rating",pr),("Size multiplier",mult)),6):
+            ttk.Label(tab,text=label).grid(row=i,column=0,sticky="w")
+            ttk.Entry(tab,textvariable=var).grid(row=i,column=1,sticky="w",pady=4)
+        ttk.Label(tab,text="Acquisition").grid(row=8,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=mode,values=("self","object","precooked"),state="readonly").grid(row=8,column=1,sticky="w",pady=4)
+        pout=tk.StringVar()
+        def purchase():
+            try:
+                q=software_acquisition(int(pr.get()),int(mult.get()),mode.get())
+                pout.set(f"Purchased software: {q.software_cost:,.2f} nuyen | Cook required: {'Yes' if q.cook_required else 'No'}")
+            except (ValueError,ArithmeticError) as e: pout.set(str(e))
+        ttk.Button(tab,text="Calculate acquisition",command=purchase).grid(row=9,column=1,sticky="w",pady=8)
+        ttk.Label(tab,textvariable=pout,wraplength=700).grid(row=10,column=0,columnspan=2,sticky="w")
+        calc()
+        purchase()
 
     def construction_tab(self):
         from rules import construction as c
