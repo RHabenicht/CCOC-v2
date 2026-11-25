@@ -303,6 +303,19 @@ class App(tk.Tk):
         ttk.Button(buttons,text="Attach original XML",command=add).pack(side="left")
         ttk.Button(buttons,text="Restore copy",command=export).pack(side="left",padx=5)
         ttk.Button(buttons,text="Remove archive",command=remove).pack(side="left")
+        def export_deck_snapshot():
+            from rules.legacy_export import export_deck
+            try:
+                raw,warnings=export_deck(self.project())
+                if not messagebox.askyesno("Legacy deck snapshot","\n\n".join(warnings)+"\n\nExport a new XML file?",parent=self):return
+                p=filedialog.asksaveasfilename(defaultextension=".xml",filetypes=[("Legacy CCOC XML","*.xml")])
+                if p:
+                    with Path(p).open("xb") as output:output.write(raw)
+            except (ValueError,TypeError,KeyError,OSError,ArithmeticError) as e:messagebox.showerror("Legacy deck export",str(e),parent=self)
+        ttk.Separator(tab).pack(fill="x",pady=12)
+        ttk.Label(tab,text="Interoperability export",style="Eyebrow.TLabel").pack(anchor="w")
+        ttk.Label(tab,text="Write the current standard custom deck in the original XML structure. Native project files remain the complete record.",wraplength=650).pack(anchor="w",pady=5)
+        ttk.Button(tab,text="Export legacy deck XML",command=export_deck_snapshot).pack(anchor="w")
         self.refresh_archives()
 
     def refresh_archives(self):
