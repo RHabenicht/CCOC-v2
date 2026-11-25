@@ -27,6 +27,8 @@ def decode(text):
     for f in fields(deck):
         if f.name in ("hot","iccm","reality_filter","ras","sass") and type(getattr(deck,f.name)) is not bool:
             raise ValueError("Invalid boolean: "+f.name)
+    if not isinstance(deck.stock_model,str):
+        raise ValueError("Invalid stock model")
     deck.calculate()
     return obj["name"],deck
 
@@ -55,7 +57,7 @@ def legacy_inspect(path):
 def deck_sheet(name,deck):
     q=deck.calculate()
     p=deck.persona
-    return "\n".join([name,"CCOC-v2 | SR3 | Custom order estimate",
+    return "\n".join([name,("CCOC-v2 | SR3 | Stock purchase: "+deck.stock_model) if deck.stock_model else "CCOC-v2 | SR3 | Custom order estimate",
         f"MPCP {p.mpcp} / Bod {p.bod} / Evasion {p.evasion} / Masking {p.masking} / Sensor {p.sensor}",
         f"Active {deck.active} Mp | Storage {deck.storage} Mp | I/O {deck.io}",
         f"Hardening {deck.hardening} | Response {deck.response} | ASIST {'Hot' if deck.hot else 'Cold'}",
