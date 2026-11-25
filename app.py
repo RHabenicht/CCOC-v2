@@ -78,13 +78,13 @@ class App(tk.Tk):
 
     def calculate(self):
         try: self.show_result(deck_sheet(*self.current())+'\n\n'+summary(self.project()))
-        except (ValueError,TypeError) as e: self.show_result("Invalid configuration: "+str(e))
+        except (ValueError,TypeError,KeyError,ArithmeticError) as e: self.show_result("Invalid configuration: "+str(e))
 
     def save_file(self):
         path=filedialog.asksaveasfilename(defaultextension=".json",filetypes=[("CCOC-v2 project","*.json")])
         if path:
             try: save_project(path,self.project())
-            except (ValueError,OSError,TypeError) as e: messagebox.showerror("Save failed",str(e))
+            except (ValueError,OSError,TypeError,KeyError,ArithmeticError) as e: messagebox.showerror("Save failed",str(e))
 
     def load_file(self):
         path=filedialog.askopenfilename(filetypes=[("CCOC-v2 project","*.json")])
@@ -95,12 +95,11 @@ class App(tk.Tk):
                 self.programs=list(project.programs)
                 self.accessories=list(project.accessories)
                 self.filter_active.set(project.reality_filter_active)
-                self.refresh_inventory()
                 values=asdict(d)
                 values.update(values.pop("persona"))
                 values["name"]=name
                 for k,v in values.items(): self.vars[k].set(v)
-                self.calculate()
+                self.refresh_inventory()
             except (ValueError,OSError,TypeError,KeyError) as e: messagebox.showerror("Load failed",str(e))
 
     def inspect(self):
