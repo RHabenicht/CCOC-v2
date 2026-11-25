@@ -18,7 +18,7 @@ The original 1.61 source and MPL 1.1 license notices are preserved in `upstream/
 - Component and whole-deck build estimates, optical chip encoding, cranial and cyberlimb quotes, salvage and upgrades.
 - Utility, IC, worm, frame, agent and construct calculations, program options, programming suites and team programming.
 - Character profiles, success tests, optional software quality and debugging tools.
-- Native JSON files, text reports, partial legacy XML conversion and lossless archival of original XML.
+- Native JSON files, text reports, partial legacy XML conversion, standard-deck and supported program XML export, and lossless archival of original XML.
 
 Windows packages are available from successful installer builds in [Actions](https://github.com/RHabenicht/CCOC-v2/actions). Preview artifacts are retained for one day. They are not final releases or digitally signed installers.
 
@@ -37,7 +37,7 @@ The Windows packaging workflow freezes the application with PyInstaller, creates
 
 Sources: Shadowrun, Third Edition; Matrix (FanPro 7909). Published rule conflicts and implementation conventions are documented in the relevant modules. Rulebook PDFs are not distributed.
 
-Native project version 2 preserves hardware, program and accessory records plus original XML archives; version 1 remains readable. Legacy migration is deliberately conservative: unsupported records are identified rather than silently reinterpreted.
+Native project version 2 preserves hardware, program and accessory records, icon ratings and descriptions, plus original XML archives; version 1 remains readable. Legacy UTF-8, UTF-16 and declared Windows-1252 XML are supported. Legacy migration is deliberately conservative: unsupported records are identified rather than silently reinterpreted. Legacy XML export is an interoperability snapshot, not a complete backup. Native JSON is the authoritative record.
 
 ## Release status
 
