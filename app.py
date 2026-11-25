@@ -1002,5 +1002,20 @@ class App(tk.Tk):
         ttk.Label(tab,textvariable=out,justify="left").grid(row=3,column=0,columnspan=2,sticky="w",pady=12)
         compute()
 
-if __name__=="__main__":
+def main():
+    import sys
+    if len(sys.argv)==3 and sys.argv[1]=="--smoke-test":
+        a=App()
+        a.withdraw()
+        a.update_idletasks()
+        assert len(a.tabs.tabs())>=17
+        assert a.project().deck.calculate().total>0
+        assert a.current_character().name=="Unnamed"
+        a.destroy()
+        Path(sys.argv[2]).write_text("CCOC-v2 GUI smoke test passed",encoding="utf-8")
+        return
     App().mainloop()
+
+if __name__=="__main__":
+    main()
+
