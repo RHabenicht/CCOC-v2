@@ -25,3 +25,29 @@ STOCK = tuple(StockDeck(*row) for row in (
     ("Novatech Slimcase-10",10,5,2000,2500,480,2,960000,18),
     ("Fairlight Excalibur",12,6,3000,5000,600,3,1500000,22),
 ))
+
+@dataclass(frozen=True)
+class StockTerminal:
+    name:str
+    mpcp:int
+    bod:int
+    sensor:int
+    active:int
+    storage:int
+    io:int
+    price:int
+    availability:str="Always"
+    street_index:float=0.5
+    legality:str="Legal"
+    asist:str="Cold"
+
+# Preserve the printed low-end terminal defaults exactly. Several exceed
+# ordinary custom-deck persona limits; do not treat these as custom builds.
+TERMINALS=tuple(StockTerminal(*row) for row in (
+    ("CMT Portal",1,2,3,50,100,50,1300),
+    ("MCT Matrix Master",1,2,3,100,200,50,1900),
+    ("CMT Comet",2,3,3,100,200,50,2000),
+    ("Novatech Z-Term",2,2,4,100,250,50,2200),
+    ("Renraku Cybot",3,4,5,100,200,50,6500),
+    ("Sony Abacus",3,5,4,200,300,100,7500),
+))
