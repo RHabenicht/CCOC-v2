@@ -23,6 +23,8 @@ class App(tk.Tk):
         self.title("CCOC-v2 — Shadowrun Third Edition (development preview)")
         self.geometry("960x680")
         self.minsize(780,560)
+        self.navigation=ttk.Frame(self,padding=(12,5))
+        self.navigation.pack(fill="x")
         self.tabs=ttk.Notebook(self)
         self.tabs.pack(fill="both",expand=True,padx=12,pady=12)
         self.programs=[]
@@ -45,6 +47,12 @@ class App(tk.Tk):
         self.upgrade_tab()
         self.character_tab()
         self.roll_tab()
+        self.section=tk.StringVar(value=self.tabs.tab(0,"text"))
+        ttk.Label(self.navigation,text="Section").pack(side="left")
+        nav=ttk.Combobox(self.navigation,textvariable=self.section,values=[self.tabs.tab(t,"text") for t in self.tabs.tabs()],state="readonly",width=34)
+        nav.pack(side="left",padx=6)
+        nav.bind("<<ComboboxSelected>>",lambda e:self.tabs.select(nav.current()))
+        self.tabs.bind("<<NotebookTabChanged>>",lambda e:self.section.set(self.tabs.tab(self.tabs.select(),"text")))
         self.status=tk.StringVar(value="Development preview: full original CCOC feature parity is pending.")
         ttk.Label(self,textvariable=self.status,wraplength=900).pack(fill="x",padx=12,pady=(0,10))
 
@@ -678,44 +686,65 @@ class App(tk.Tk):
         compute()
 
     def frame_tab(self):
-        from rules.frames import frame,construct
-        from rules.program_design import design_utility
+        from rules.frame_project import FrameProject,parse_options,parse_payload,format_options,format_payload,save,load
         tab=ttk.Frame(self.tabs,padding=12)
         self.tabs.add(tab,text="Frames / agents")
         kind=tk.StringVar(value="Agent")
         ttk.Label(tab,text="Type").grid(row=0,column=0,sticky="w")
-        ttk.Combobox(tab,textvariable=kind,values=("Dumb","Smart","Agent","IC construct"),state="readonly").grid(row=0,column=1,sticky="w",pady=4)
+        ttk.Combobox(tab,textvariable=kind,values=("Dumb","Smart","Agent","IC construct"),state="readonly").grid(row=0,column=1,sticky="w",pady=3)
         vs={}
-        specs=(("core","Core rating","8"),("skill","Programming skill","8"),("persona","Bod / Evasion / Masking / Sensor","4/4/5/3"),("pilot","Pilot","8"),("dice","Extra initiative dice","4"),("payload","Utility payload","20"),("programs","Payload programs: Name=rating; …","Deception=5; Sleaze=5; Browse=5; Attack-D=5"),("security","Host security value (IC only)","8"),("color","Host color (IC only)","Orange"))
+        specs=(("name","Project name","Untitled"),("core","Core rating","8"),("skill","Programming skill","8"),("persona","Bod / Evasion / Masking / Sensor","4/4/5/3"),("pilot","Pilot","8"),("dice","Extra initiative dice","4"),("payload","Utility payload","20"),("programs","Payload: Name=rating[options]; …","Deception=5; Sleaze=5; Browse=5; Attack-D=5"),("options","Core options (comma-separated)",""),("security","Host security value (IC only)","8"),("color","Host color (IC only)","Orange"))
         for i,(key,label,val) in enumerate(specs,1):
             vs[key]=tk.StringVar(value=val)
             ttk.Label(tab,text=label).grid(row=i,column=0,sticky="w")
-            ttk.Entry(tab,textvariable=vs[key],width=50).grid(row=i,column=1,sticky="ew",pady=2)
-        out=tk.Text(tab,height=9,wrap="word")
-        out.grid(row=11,column=0,columnspan=2,sticky="nsew")
-        tab.rowconfigure(11,weight=1)
+            ttk.Entry(tab,textvariable=vs[key],width=52).grid(row=i,column=1,sticky="ew",pady=1)
+        out=tk.Text(tab,height=8,wrap="word")
+        out.grid(row=13,column=0,columnspan=2,sticky="nsew")
+        tab.rowconfigure(13,weight=1)
         tab.columnconfigure(1,weight=1)
+        def current():
+            n=lambda k:int(vs[k].get())
+            k=kind.get()
+            return FrameProject(vs["name"].get(),k,n("core"),n("skill"),
+                tuple(map(int,vs["persona"].get().split("/"))) if k!="IC construct" else (0,0,0,0),
+                n("pilot") if k!="IC construct" else 0,n("dice") if k!="IC construct" else 0,
+                n("payload") if k!="IC construct" else 0,parse_payload(vs["programs"].get()),
+                parse_options(vs["options"].get()),n("security") if k=="IC construct" else 0,vs["color"].get())
         def compute():
             try:
-                n=lambda k:int(vs[k].get())
-                progs=[]
-                for item in vs["programs"].get().split(";"):
-                    if item.strip():
-                        key,val=item.strip().split("=",1)
-                        progs.append((key.strip(),int(val)))
-                if kind.get()=="IC construct":
-                    f=construct(n("core"),n("skill"),n("security"),vs["color"].get(),progs)
-                else:
-                    p=tuple(map(int,vs["persona"].get().split("/")))
-                    f=frame(kind.get(),n("core"),n("skill"),p,n("pilot"),n("dice"),n("payload"),[design_utility(k,r) for k,r in progs])
+                p=current()
+                f=p.calculate()
                 result="\n".join(f"{k.replace('_',' ').title()}: {v}" for k,v in asdict(f).items())
-                result+="\nCore options and payload option editor are not yet implemented."
+                result+=f"\nPurchase of core and all payload: {f.core_price+f.payload_price:,} nuyen"
+                result+="\nPayload cost assumes purchased source and object code; omit cost for already-owned copies."
             except (ValueError,KeyError,TypeError) as e: result=str(e)
             out.configure(state="normal")
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
-        ttk.Button(tab,text="Calculate frame",command=compute).grid(row=10,column=1,sticky="w",pady=5)
+        def save_design():
+            try:
+                p=current(); p.calculate()
+                path=filedialog.asksaveasfilename(defaultextension=".json",filetypes=[("CCOC frame project","*.json")])
+                if path: save(path,p)
+            except (ValueError,KeyError,TypeError,OSError) as e: messagebox.showerror("Frame project",str(e))
+        def load_design():
+            path=filedialog.askopenfilename(filetypes=[("CCOC frame project","*.json")])
+            if not path:return
+            try:
+                p=load(path)
+                kind.set(p.kind)
+                values={"name":p.name,"core":p.core,"skill":p.skill,"persona":"/".join(map(str,p.persona)),
+                        "pilot":p.pilot,"dice":p.extra_dice,"payload":p.payload,"programs":format_payload(p.programs),
+                        "options":format_options(p.core_options),"security":p.host_security,"color":p.host_color}
+                for key,value in values.items(): vs[key].set(value)
+                compute()
+            except (ValueError,KeyError,TypeError,OSError) as e: messagebox.showerror("Frame project",str(e))
+        buttons=ttk.Frame(tab)
+        buttons.grid(row=12,column=0,columnspan=2,sticky="w",pady=3)
+        ttk.Button(buttons,text="Calculate frame",command=compute).pack(side="left")
+        ttk.Button(buttons,text="Save",command=save_design).pack(side="left",padx=4)
+        ttk.Button(buttons,text="Load",command=load_design).pack(side="left")
         compute()
 
     def ic_tab(self):
