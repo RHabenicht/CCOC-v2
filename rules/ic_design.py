@@ -33,8 +33,8 @@ def design_ic(name,rating,options=()):
     actual_factor=design_factor=Fraction(1)
     for n,r in options:
         if n in ("Expert Defense","Expert Offense"):
-            if type(r) is not int or not 1<=r<=min(rating,3):
-                raise ValueError("Expert option rating must be 1–3 and no more than base rating")
+            if type(r) is not int or not 1<=r<=3:
+                raise ValueError("Expert option rating must be 1–3")
             delta+=1
         elif n=="Trap":
             if type(r) is not int or r<1:
