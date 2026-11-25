@@ -16,7 +16,7 @@ from rules.custom import SOFTWARE_MULTIPLIERS
 from rules.pricing import cold_asist_rating
 from rules.peripherals import active_memory,storage_memory,io_speed,ras_override,additional_ports,wired_interface
 
-def export_deck(project,include_programs=False):
+def export_deck(project,include_programs=False,include_accessories=False):
     d=project.deck
     if d.stock_model:
         raise ValueError("Legacy export supports standard custom builds, not fixed stock purchases")
@@ -50,7 +50,7 @@ def export_deck(project,include_programs=False):
     if d.storage:add("storage_memory",storage_memory(d.storage),d.storage)
     add("matrix_interface",wired_interface(d.cable_cost))
     if d.extra_ports:add("additional_FUPs",additional_ports(d.extra_ports),d.extra_ports)
-    warnings=["Export omits accessory inventory, archived XML and separate hardware. Save native project to retain everything.",
+    warnings=["Export omits archived XML and separate hardware. Save native project to retain everything.",
         "Older CCOC versions may recalculate prices using their original formulas."]
     if d.sass and not project.metadata.sass_systems:
         warnings.append("SASS is enabled without a named system; old CCOC cannot preserve that state.")
@@ -72,14 +72,33 @@ def export_deck(project,include_programs=False):
                 warnings.append(f"{item.name}: legacy format cannot record active/stored state.")
     elif project.programs:
         warnings.append("Program inventory omitted; enable program export to include supported records.")
+    if include_accessories:
+        from rules.legacy_accessories import export_accessory
+        group=None
+        for a in project.accessories:
+            try:
+                node=export_accessory(a)
+                if a.quantity>10000:raise ValueError("Quantity exceeds legacy export limit")
+            except ValueError as exc:
+                warnings.append(f"{a.name}: omitted ({exc})")
+                continue
+            if group is None:
+                group=ET.SubElement(root,"SRItems",{"name":"Miscellaneous Components","NameExtension":"Untitled","cost":"0"})
+            for _ in range(a.quantity):
+                group.append(ET.fromstring(ET.tostring(node)))
+            group.set("cost",str(int(group.get("cost"))+a.quantity*int(node.get("cost"))))
+            if a.active or a.ports_per_unit:
+                warnings.append(f"{a.name}: legacy format does not preserve installation state.")
+    elif project.accessories:
+        warnings.append("Accessory inventory omitted.")
     data=ET.SubElement(root,"datatrail")
     ET.SubElement(data,"generator").text="CCOC-v2"
     ET.SubElement(data,"version").text="0.9"
     ET.SubElement(data,"homepage").text="https://github.com/RHabenicht/CCOC-v2"
     return ET.tostring(root,encoding="utf-8",xml_declaration=True),tuple(warnings)
 
-def save_legacy(path,project,include_programs=False):
-    raw,warnings=export_deck(project,include_programs)
+def save_legacy(path,project,include_programs=False,include_accessories=False):
+    raw,warnings=export_deck(project,include_programs,include_accessories)
     with Path(path).open("xb") as f:
         f.write(raw)
     return warnings
