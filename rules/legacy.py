@@ -15,16 +15,8 @@ class Imported:
     warnings:tuple[str,...]
 
 def read_root(path):
-    data=Path(path).read_bytes()
-    if len(data)>10_000_000:
-        raise ValueError("Legacy file exceeds 10 MB")
-    decoded=data.decode("utf-8-sig")
-    if "<!DOCTYPE" in decoded.upper() or "<!ENTITY" in decoded.upper():
-        raise ValueError("DTD/entity declarations are unsupported")
-    root=ET.fromstring(decoded)
-    if root.tag!="paydata":
-        raise ValueError("Not an original CCOC paydata document")
-    return root
+    from rules.legacy_xml import read
+    return read(path)[1]
 
 def standard_decks(path):
     return tuple((i,node.get("name","Untitled"),node.get("type","standard"))
