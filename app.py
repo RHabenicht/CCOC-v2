@@ -196,7 +196,7 @@ class App(tk.Tk):
         packaging=tk.StringVar(value="source_and_object")
         ttk.Combobox(form,textvariable=packaging,values=("source_and_object","object_only","occ","source_and_occ"),state="readonly",width=18).grid(row=2,column=2)
         ttk.Label(form,text="Program").grid(row=0,column=0,sticky="w")
-        ttk.Combobox(form,textvariable=name,values=sorted(set(UTILITIES)|set(WORMS)),state="readonly",width=24).grid(row=0,column=1,sticky="ew")
+        ttk.Combobox(form,textvariable=name,values=sorted(set(UTILITIES)|set(WORMS)|set(MULTIPLIERS)),state="readonly",width=24).grid(row=0,column=1,sticky="ew")
         ttk.Label(form,text="Rating").grid(row=0,column=2)
         ttk.Entry(form,textvariable=rating,width=6).grid(row=0,column=3)
         ttk.Label(form,text="Options (Name=rating; …)").grid(row=1,column=0)
