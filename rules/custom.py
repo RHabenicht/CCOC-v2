@@ -35,8 +35,12 @@ class CustomDeck:
             software_multiplier=SOFTWARE_MULTIPLIERS[min(m,10)]
         if any(type(x) is not int or x<0 for x in (self.hardening,self.response,self.extra_ports)):
             raise ValueError("Invalid component rating")
-        if self.response>m//4 or self.extra_ports>m:
+        if self.response>min(3,m//4) or self.extra_ports>m:
             raise ValueError("Response Increase or port limit exceeded")
+        if type(self.io) is not int or self.io < 10 or self.io % 10 or self.io > m*100:
+            raise ValueError("I/O speed must be a multiple of 10 up to MPCP × 100")
+        if type(self.active) is not int or self.active < 1:
+            raise ValueError("Active memory is required")
         components=[Component("MPCP",8,m)]
         for name,hw,r in (("Bod",1,p.bod),("Evasion",2,p.evasion),("Masking",2,p.masking),("Sensor",1,p.sensor)):
             if r:
