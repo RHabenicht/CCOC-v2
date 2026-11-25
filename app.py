@@ -43,6 +43,8 @@ class App(tk.Tk):
         self.frame_tab()
         self.ic_tab()
         self.upgrade_tab()
+        self.character_tab()
+        self.roll_tab()
         self.status=tk.StringVar(value="Development preview: full original CCOC feature parity is pending.")
         ttk.Label(self,textvariable=self.status,wraplength=900).pack(fill="x",padx=12,pady=(0,10))
 
@@ -782,6 +784,113 @@ class App(tk.Tk):
         ttk.Label(tab,textvariable=dep,wraplength=720).grid(row=9,column=0,columnspan=2,sticky="w")
         calculate()
         check()
+
+    def character_tab(self):
+        from rules.character import Character,Skill,SKILLS,save,load
+        tab=ttk.Frame(self.tabs,padding=10)
+        self.tabs.add(tab,text="Character")
+        header=ttk.Frame(tab)
+        header.pack(fill="x")
+        name=tk.StringVar(value="Unnamed")
+        ttk.Label(header,text="Character").pack(side="left")
+        ttk.Entry(header,textvariable=name,width=28).pack(side="left",padx=4)
+        body=ttk.Frame(tab)
+        body.pack(fill="both",expand=True)
+        skillvars={}
+        for i,key in enumerate(SKILLS):
+            row=i%9; col=(i//9)*3
+            d=tk.StringVar(value="0")
+            default=tk.StringVar(value="trained")
+            skillvars[key]=(d,default)
+            ttk.Label(body,text=key).grid(row=row,column=col,sticky="w",pady=2)
+            ttk.Entry(body,textvariable=d,width=4).grid(row=row,column=col+1,padx=3)
+            ttk.Combobox(body,textvariable=default,values=("trained","skill","attribute"),state="readonly",width=9).grid(row=row,column=col+2,padx=(0,8))
+        tools=ttk.LabelFrame(tab,text="Tools",padding=5)
+        tools.pack(fill="x",pady=4)
+        tv={}
+        for i,(key,label,default) in enumerate((("encoder","Encoder","0"),("computer_active","Active Mp","0"),("computer_storage","Storage Mp","0"),("suite","Suite","0"),("host_security","Host security","0"))):
+            v=tk.StringVar(value=default); tv[key]=v
+            row=i//3; col=(i%3)*2
+            ttk.Label(tools,text=label).grid(row=row,column=col,sticky="w",padx=3)
+            ttk.Entry(tools,textvariable=v,width=8).grid(row=row,column=col+1,sticky="w")
+        for i,(key,label,choices) in enumerate((("host_color","Host color",("","Blue","Green","Orange","Red")),("microtronics","Microtronics",("None","Kit","Shop","Facility")),("biotech","Biotech",("None","Kit","Shop","Facility")))):
+            v=tk.StringVar(value=choices[0]); tv[key]=v
+            ttk.Label(tools,text=label).grid(row=2,column=i*2,sticky="w",padx=3)
+            ttk.Combobox(tools,textvariable=v,values=choices,state="readonly",width=9).grid(row=2,column=i*2+1,sticky="w")
+        def current():
+            c=Character(name.get(),{k:Skill(int(v.get()),d.get()) for k,(v,d) in skillvars.items()},
+                int(tv["encoder"].get()),int(tv["computer_active"].get()),int(tv["computer_storage"].get()),
+                int(tv["suite"].get()),tv["host_color"].get(),int(tv["host_security"].get()),
+                tv["microtronics"].get(),tv["biotech"].get())
+            return c.validate()
+        self.current_character=current
+        def save_profile():
+            try:
+                c=current()
+                p=filedialog.asksaveasfilename(defaultextension=".json",filetypes=[("CCOC character","*.json")])
+                if p: save(p,c)
+            except (ValueError,TypeError,OSError) as e: messagebox.showerror("Character",str(e))
+        def load_profile():
+            p=filedialog.askopenfilename(filetypes=[("CCOC character","*.json")])
+            if not p:return
+            try:
+                c=load(p); name.set(c.name)
+                for k,(v,d) in skillvars.items():
+                    sk=c.skill(k); v.set(sk.dice); d.set(sk.default)
+                for k,v in tv.items():v.set(getattr(c,k))
+            except (ValueError,TypeError,OSError,KeyError) as e: messagebox.showerror("Character",str(e))
+        buttons=ttk.Frame(tab)
+        buttons.pack(fill="x")
+        ttk.Button(buttons,text="Save profile",command=save_profile).pack(side="left")
+        ttk.Button(buttons,text="Load profile",command=load_profile).pack(side="left",padx=4)
+        ttk.Label(tab,text="Select a legal defaulting path before entering substitute dice. Use the Dice / tasks tab to roll the selected skill.",wraplength=750).pack(anchor="w")
+
+    def roll_tab(self):
+        from rules.character import SKILLS,tool_bonus
+        from rules.dice import success_test,task_time
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Dice / tasks")
+        chosen=tk.StringVar(value="Computer B/R")
+        ttk.Label(tab,text="Character skill").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=chosen,values=SKILLS,state="readonly",width=35).grid(row=0,column=1,sticky="w")
+        vs={}
+        for row,(key,label,default) in enumerate((("dice","Dice (0 = profile skill)","0"),("target","Base target number","4"),("modifier","Other TN modifier","0"),("comp","Complementary dice","0"),("bonus","Bonus dice","0"),("time","Base task time (hours or days)","0")),1):
+            v=tk.StringVar(value=default);vs[key]=v
+            ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w",pady=2)
+            ttk.Entry(tab,textvariable=v,width=12).grid(row=row,column=1,sticky="w")
+        tool=tk.StringVar(value="None")
+        category=tk.StringVar(value="Microtronics")
+        ttk.Label(tab,text="Required installation tool").grid(row=7,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=tool,values=("None","Kit","Shop","Facility"),state="readonly",width=12).grid(row=7,column=1,sticky="w")
+        ttk.Label(tab,text="Tool category").grid(row=8,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=category,values=("Microtronics","Biotech"),state="readonly",width=15).grid(row=8,column=1,sticky="w")
+        failure=tk.BooleanVar(value=False)
+        ttk.Checkbutton(tab,text="Use construction failure discovery time (2D6 divisor)",variable=failure).grid(row=9,column=0,columnspan=2,sticky="w")
+        out=tk.Text(tab,height=10,wrap="word")
+        out.grid(row=11,column=0,columnspan=2,sticky="nsew",pady=4)
+        tab.columnconfigure(1,weight=1); tab.rowconfigure(11,weight=1)
+        def roll():
+            try:
+                c=self.current_character()
+                sk=c.skill(chosen.get())
+                n=lambda k:int(vs[k].get())
+                manual=n("dice"); dice=manual or sk.dice
+                modifier=n("modifier")+(sk.modifier() if not manual else 0)
+                if tool.get()!="None":
+                    modifier+=tool_bonus(tool.get(),c.microtronics if category.get()=="Microtronics" else c.biotech)
+                r=success_test(dice+n("bonus"),n("target"),modifier,n("comp"))
+                chain=lambda a:", ".join("+".join(map(str,c))+"="+str(sum(c)) for c in a)
+                result=f"Target {r.target} | Primary {r.primary_successes} | Complementary {r.complementary_successes} | Total successes {r.successes}\nPrimary dice: {chain(r.chains)}\nComplementary dice: {chain(r.complementary_chains)}"
+                if r.all_ones:result+="\nRule of One: all primary dice rolled 1."
+                time=n("time")
+                if time>0 and (r.successes or failure.get()):
+                    result+=f"\nTask time: {task_time(time,r.successes)} base time units."
+            except (ValueError,TypeError,KeyError,ArithmeticError) as e:result=str(e)
+            out.configure(state="normal")
+            out.insert("end",result+"\n\n")
+            out.see("end")
+            out.configure(state="disabled")
+        ttk.Button(tab,text="Roll success test",command=roll).grid(row=10,column=1,sticky="w",pady=5)
 
     def program_tab(self):
         tab=ttk.Frame(self.tabs,padding=12)
