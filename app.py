@@ -296,6 +296,8 @@ class App(tk.Tk):
 
     def construction_tab(self):
         from rules import construction as c
+        from rules.build_plan import plan_component
+        from rules.assembly import salvage
         tab=ttk.Frame(self.tabs,padding=12)
         self.tabs.add(tab,text="Construction tasks")
         name=tk.StringVar(value="MPCP")
@@ -309,9 +311,29 @@ class App(tk.Tk):
         for i,(label,var) in enumerate((("Deck MPCP",mpcp),("Component rating / Mp / I/O",rating),("Device, OMC, or cable cost",cost),("Dish cost (if needed)",dish)),1):
             ttk.Label(tab,text=label).grid(row=i,column=0,sticky="w")
             ttk.Entry(tab,textvariable=var).grid(row=i,column=1,pady=5,sticky="w")
-        out=tk.Text(tab,wrap="word",height=14)
-        out.grid(row=6,column=0,columnspan=2,sticky="nsew")
-        tab.rowconfigure(6,weight=1)
+        mode=tk.StringVar(value="self")
+        memory=tk.StringVar(value="4096")
+        encoder=tk.StringVar(value="4")
+        skill=tk.StringVar(value="6")
+        successes=tk.StringVar(value="")
+        cookmod=tk.StringVar(value="0")
+        installmod=tk.StringVar(value="0")
+        hardwired=tk.BooleanVar(value=False)
+        external=tk.StringVar(value="0")
+        plan=tk.StringVar(value="")
+        controls=ttk.Frame(tab)
+        controls.grid(row=5,column=0,columnspan=2,sticky="ew")
+        ttk.Label(controls,text="Acquisition").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(controls,textvariable=mode,values=("self","object","precooked","salvage"),state="readonly",width=13).grid(row=0,column=1,sticky="w")
+        for i,(label,var) in enumerate((("Computer memory",memory),("Encoder rating",encoder),("Computer B/R skill",skill),("Design successes (blank = pending)",successes),("Cook TN reduction",cookmod),("Install TN reduction",installmod),("Program plan successes",plan),("Separate hardware cost",external)),1):
+            row=i//2
+            col=(i%2)*2
+            ttk.Label(controls,text=label).grid(row=row,column=col,sticky="w",padx=3,pady=2)
+            ttk.Entry(controls,textvariable=var,width=9).grid(row=row,column=col+1,sticky="w",padx=3)
+        ttk.Checkbutton(controls,text="Hardwired",variable=hardwired).grid(row=5,column=0,sticky="w")
+        out=tk.Text(tab,wrap="word",height=12)
+        out.grid(row=7,column=0,columnspan=2,sticky="nsew")
+        tab.rowconfigure(7,weight=1)
         tab.columnconfigure(1,weight=1)
         def compute():
             try:
@@ -330,13 +352,25 @@ class App(tk.Tk):
                        "Matrix interface":lambda:c.matrix_interface(price),"Maser interface":lambda:c.maser(m),
                        "Signal amplifier":lambda:c.signal_amplifier(r,price)}[n]()
                 result="\n".join(f"{k.replace('_',' ').title()}: {v}" for k,v in asdict(t).items())
-                result+="\n\nParts only; software, chip costs and time reductions are not yet totaled."
+                if mode.get()=="salvage":
+                    recovered=salvage(t,hardwired.get())
+                    result+="\n\nSalvage: "+str(recovered.installation_time)+" "+recovered.time_unit+"; tests "+str(recovered.installation_tests)
+                else:
+                    ds=successes.get().strip()
+                    ps=plan.get().strip()
+                    p=plan_component(t,m,mode.get(),int(encoder.get()),int(memory.get()),
+                        int(ds) if ds else None,int(cookmod.get()),int(installmod.get()),
+                        int(ps) if ps else None,hardwired.get(),int(external.get()),int(skill.get()))
+                    result+=f"\n\nTOTAL ACQUISITION COST: {p.cost:,.2f} nuyen | Base labor: {p.base_hours} hours\nProgram size: {p.software_mp} Mp | Blank chip capacity: {p.chip_mp} Mp"
+                    for stage in p.stages:
+                        result+=f"\n{stage.name}: {stage.skill}, TN {stage.target}, {stage.hours} base hours, {stage.cost:,.2f} nuyen, bonus dice {stage.bonus_dice}"
+                    result+="\nBase labor excludes success-based time reductions and separate tool purchases."
             except (ValueError,TypeError,KeyError) as e: result=str(e)
             out.configure(state="normal")
             out.delete("1.0","end")
             out.insert("1.0",result)
             out.configure(state="disabled")
-        ttk.Button(tab,text="Calculate task",command=compute).grid(row=5,column=1,sticky="w",pady=8)
+        ttk.Button(tab,text="Calculate task",command=compute).grid(row=6,column=1,sticky="w",pady=8)
         compute()
 
     def design_tab(self):
