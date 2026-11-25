@@ -1,5 +1,5 @@
 """Object-code purchasing, Matrix program prices table.
-Design size excludes option-rating adjustments to purchase price.
+Base size only; option-adjusted design prices are calculated by program_design.
 """
 from dataclasses import dataclass
 from decimal import Decimal
