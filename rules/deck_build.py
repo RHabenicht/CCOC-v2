@@ -15,6 +15,8 @@ class DeckBuild:
     base_hours:Fraction
 
 def deck_tasks(deck,active_omc_cost,storage_omc_cost,icon_rating=1):
+    if deck.stock_model:
+        raise ValueError('Convert stock deck to a custom configuration before estimating scratch construction')
     deck.calculate()
     p=deck.persona
     m=p.mpcp
