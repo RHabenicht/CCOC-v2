@@ -29,7 +29,7 @@ jobs:
       - name: Freeze desktop application
         run: |
           python -m pip install -r packaging/requirements-build.txt
-          python -m PyInstaller --noconfirm --clean --windowed --name CCOC-v2 app.py
+          python -m PyInstaller --noconfirm --clean --windowed --name CCOC-v2 --version-file packaging/version_info.txt app.py
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
       - name: Compile Inno Setup package
         shell: pwsh
