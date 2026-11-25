@@ -37,6 +37,7 @@ class App(tk.Tk):
         self.construction_tab()
         self.deck_build_tab()
         self.assembly_tab()
+        self.implant_tab()
         self.program_tab()
         self.design_tab()
         self.frame_tab()
@@ -490,6 +491,42 @@ class App(tk.Tk):
             out.configure(state="disabled")
         ttk.Button(tab,text="Estimate current deck",command=calculate).grid(row=9,column=1,sticky="w",pady=5)
         calculate()
+
+    def implant_tab(self):
+        from rules.implant import cranial_deck,cyberlimb_deck
+        tab=ttk.Frame(self.tabs,padding=12)
+        self.tabs.add(tab,text="Implanted decks")
+        kind=tk.StringVar(value="Cranial")
+        icon=tk.StringVar(value="0")
+        storage=tk.StringVar(value="0")
+        ttk.Label(tab,text="Implant type").grid(row=0,column=0,sticky="w")
+        ttk.Combobox(tab,textvariable=kind,values=("Cranial","Cyberlimb"),state="readonly",width=20).grid(row=0,column=1,sticky="w")
+        for row,(label,var) in enumerate((("Custom icon construction cost",icon),("External storage cost",storage)),1):
+            ttk.Label(tab,text=label).grid(row=row,column=0,sticky="w",pady=4)
+            ttk.Entry(tab,textvariable=var).grid(row=row,column=1,sticky="w")
+        ttk.Label(tab,text="Uses the current custom deck. For cranial quotes, set cable cost and extra FUPs to zero; RAS must be included. Surgery, ware grades, linked memory Essence and limb capacity are separate.",wraplength=730).grid(row=3,column=0,columnspan=2,sticky="w",pady=8)
+        out=tk.Text(tab,height=18,wrap="word")
+        out.grid(row=5,column=0,columnspan=2,sticky="nsew")
+        tab.columnconfigure(1,weight=1)
+        tab.rowconfigure(5,weight=1)
+        def compute():
+            try:
+                name,d=self.current()
+                if kind.get()=="Cranial":
+                    q=cranial_deck(d,icon.get(),storage.get())
+                    result=f"{name} | Cranial | {q.cost:,.2f} nuyen | Essence {q.essence}\n"
+                    result+="\n".join(f"{c.name}: {c.cost:,.2f} nuyen / Essence {c.essence}" for c in q.components)
+                    result+="\n\n"+"\n".join(q.warnings)
+                else:
+                    q=cyberlimb_deck(d)
+                    result=f"{name} | Cyberlimb | {q.total:,.2f} nuyen\nModular components only; no separate casing. Limb and capacity costs are excluded."
+            except (ValueError,ArithmeticError,TypeError) as e: result=str(e)
+            out.configure(state="normal")
+            out.delete("1.0","end")
+            out.insert("1.0",result)
+            out.configure(state="disabled")
+        ttk.Button(tab,text="Calculate implant",command=compute).grid(row=4,column=1,sticky="w",pady=4)
+        compute()
 
     def construction_tab(self):
         from rules import construction as c
