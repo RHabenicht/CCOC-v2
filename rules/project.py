@@ -6,6 +6,7 @@ import json
 from rules.documents import encode,decode
 from rules.inventory import Program,Accessory,inventory
 from rules.hardware import Hardware
+from rules.legacy_archive import LegacyArchive
 
 @dataclass(frozen=True)
 class Project:
@@ -15,6 +16,7 @@ class Project:
     accessories:tuple=()
     reality_filter_active:bool=False
     hardware:tuple[Hardware,...]=()
+    legacy_archives:tuple[LegacyArchive,...]=()
 
     def totals(self):
         if type(self.reality_filter_active) is not bool:
@@ -23,10 +25,11 @@ class Project:
 
 def dumps(project):
     project.totals()
+    for a in project.legacy_archives:a.bytes()
     obj=json.loads(encode(project.name,project.deck))
     obj.update(version=2,programs=[asdict(p) for p in project.programs],
         accessories=[{**asdict(a),"unit_cost":str(a.unit_cost)} for a in project.accessories],
-        reality_filter_active=project.reality_filter_active,hardware=[asdict(h) for h in project.hardware])
+        reality_filter_active=project.reality_filter_active,hardware=[asdict(h) for h in project.hardware],legacy_archives=[asdict(a) for a in project.legacy_archives])
     return json.dumps(obj,indent=2)
 
 def loads(text):
@@ -38,8 +41,9 @@ def loads(text):
     if version==1: return Project(name,deck)
     programs=tuple(Program(**{**p,"options":tuple(tuple(x) for x in p.get("options",()))}) for p in obj["programs"])
     accessories=tuple(Accessory(**{**a,"unit_cost":Decimal(str(a["unit_cost"]))}) for a in obj["accessories"])
-    p=Project(name,deck,programs,accessories,obj["reality_filter_active"],tuple(Hardware(**h) for h in obj.get("hardware",())))
+    p=Project(name,deck,programs,accessories,obj["reality_filter_active"],tuple(Hardware(**h) for h in obj.get("hardware",())),tuple(LegacyArchive(**a) for a in obj.get("legacy_archives",())))
     p.totals()
+    for a in p.legacy_archives:a.bytes()
     return p
 
 def save_project(path,project):
