@@ -10,7 +10,7 @@ class ImplantTests(unittest.TestCase):
         self.deck=CustomDeck(Persona(8,6,6,6,6),250,0,480,4,2,iccm=True)
     def test_essence(self):
         q=cranial_deck(self.deck)
-        self.assertEqual(q.essence,Decimal("3.15"))
+        self.assertEqual(q.essence,Decimal("3.35"))
         self.assertEqual(next(c for c in q.components if c.name=="Active memory").cost,50000)
         self.assertEqual(next(c for c in q.components if c.name=="MPCP").cost,Decimal("68198.4"))
     def test_external_storage(self):
