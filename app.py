@@ -46,6 +46,7 @@ class App(tk.Tk):
         self.program_tab()
         self.design_tab()
         self.programming_tools_tab()
+        self.quality_tab()
         self.frame_tab()
         self.ic_tab()
         self.upgrade_tab()
@@ -818,6 +819,53 @@ class App(tk.Tk):
         ttk.Button(tab,text="Calculate",style="Primary.TButton",command=compute).grid(row=9,column=1,sticky="w",pady=5)
         compute()
 
+    def quality_tab(self):
+        from rules.software_quality import occurrence_test,debug_task,debug_result,verification_task,glitch
+        tab=self.workspace.page("Software quality")
+        fields={}
+        specs=(("rating","Program base rating","6"),("size","Actual size (Mp)","108"),
+               ("skill","Programming skill","6"),("modifier","GM-approved bug test modifier","0"),
+               ("debug","Programming successes assigned to bug prevention","0"),
+               ("occurrence","Current occurrence factor","5"),("successes","Debugging test successes","4"),
+               ("quality","Debugging successes assigned to quality","2"))
+        form=ttk.LabelFrame(tab,text="Optional software quality rules",padding=12)
+        form.pack(fill="x",pady=(0,10))
+        for i,(key,label,default) in enumerate(specs):
+            fields[key]=tk.StringVar(value=default)
+            ttk.Label(form,text=label).grid(row=i,column=0,sticky="w",pady=3,padx=(0,12))
+            ttk.Entry(form,textvariable=fields[key],width=12).grid(row=i,column=1,sticky="w")
+        original=tk.BooleanVar(value=True)
+        source=tk.BooleanVar(value=True)
+        repeat=tk.BooleanVar(value=False)
+        ttk.Checkbutton(form,text="Original author",variable=original).grid(row=8,column=0,sticky="w")
+        ttk.Checkbutton(form,text="Source code available",variable=source).grid(row=9,column=0,sticky="w")
+        ttk.Checkbutton(form,text="Repeat verification test",variable=repeat).grid(row=10,column=0,sticky="w")
+        controls=ttk.Frame(tab);controls.pack(fill="x",pady=5)
+        out=tk.Text(tab,height=12,wrap="word")
+        out.pack(fill="both",expand=True,pady=(5,0))
+        def execute(action):
+            try:
+                n=lambda k:int(fields[k].get())
+                if action=="Bug test":
+                    q=occurrence_test(n("skill"),n("modifier"),n("debug"))
+                    result=f"Occurrence factor: {q.occurrence} | Modifier: {q.modifier}\nDice: {q.rolls}"
+                    fields["occurrence"].set(q.occurrence)
+                elif action=="Debugging":
+                    q=debug_task(n("rating"),n("size"),original.get(),source.get())
+                    quality,hours=debug_result(q,n("occurrence"),n("successes"),n("quality"))
+                    result=f"Debugging TN {q.target} | Base labor {q.base_hours} hours\nNew occurrence factor: {quality} | Labor: {hours} hours"
+                elif action=="Verify":
+                    tn,minutes=verification_task(n("size"),repeat.get())
+                    result=f"Detailed verification: TN {tn}, {minutes} base minutes. A basic verification is a TN 4 programming test."
+                else:
+                    total,effect,rolls=glitch()
+                    result=f"Glitch result: {total} — {effect}\nDice: {rolls}"
+            except (ValueError,TypeError,ArithmeticError) as e:result=str(e)
+            out.configure(state="normal");out.insert("end",result+"\n\n");out.see("end");out.configure(state="disabled")
+        for action in ("Bug test","Debugging","Verify","Glitch"):
+            ttk.Button(controls,text=action,command=lambda a=action:execute(a)).pack(side="left",padx=(0,6))
+        ttk.Label(form,text="GM determines applicable modifiers and when optional bug rules are used.",style="Muted.TLabel",wraplength=620).grid(row=11,column=0,columnspan=2,sticky="w",pady=5)
+
     def frame_tab(self):
         from rules.frame_project import FrameProject,parse_options,parse_payload,format_options,format_payload,save,load
         tab=self.workspace.page("Frames / agents")
@@ -1081,7 +1129,7 @@ def main():
         a=App()
         a.withdraw()
         a.update_idletasks()
-        assert len(a.tabs.tabs())>=17
+        assert len(a.tabs.tabs())>=19
         assert a.project().deck.calculate().total>0
         assert a.current_character().name=="Unnamed"
         a.destroy()
