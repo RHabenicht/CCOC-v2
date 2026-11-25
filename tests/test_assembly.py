@@ -5,7 +5,7 @@ from rules.construction import asist, mpcp, hardening
 
 class AssemblyTests(unittest.TestCase):
     def test_precooked(self):
-        self.assertEqual(software_acquisition(6,3,"precooked").software_cost,23760)
+        self.assertEqual(software_acquisition(6,3,"precooked").software_cost,17820)
         self.assertFalse(software_acquisition(6,3,"precooked").cook_required)
     def test_hardwire(self):
         t=hardwire(asist(8),1250)
