@@ -42,7 +42,7 @@ def loads(text):
     version=obj["version"]
     name,deck=decode(json.dumps({**obj,"version":1}))
     if version==1: return Project(name,deck)
-    programs=tuple(Program(**{**p,"options":tuple(tuple(x) for x in p.get("options",()))}) for p in obj["programs"])
+    programs=tuple(Program(**{**p,"options":tuple(tuple(x) for x in p.get("options",())),"details":tuple(tuple(x) for x in p.get("details",()))}) for p in obj["programs"])
     accessories=tuple(Accessory(**{**a,"unit_cost":Decimal(str(a["unit_cost"]))}) for a in obj["accessories"])
     p=Project(name,deck,programs,accessories,obj["reality_filter_active"],tuple(Hardware(**h) for h in obj.get("hardware",())),tuple(LegacyArchive(**a) for a in obj.get("legacy_archives",())),DeckMetadata(**obj.get("metadata",{})))
     p.totals()
@@ -69,6 +69,6 @@ def summary(project):
         *["WARNING: "+w for w in (*r.warnings,*project.metadata.warnings(project.deck))],
         f"Icon rating: {project.metadata.icon_rating} | SASS systems: {project.metadata.sass_systems}",
         f"Reality filter user: {project.metadata.reality_user} | Metaphor: {project.metadata.reality_metaphor}",
-        "Programs:",*[f"{p.name} {p.rating} ({p.metrics()[0]} Mp; stored={p.stored}, active={p.active}; options={p.options})" for p in project.programs],
+        "Programs:",*[f"{p.name} {p.rating} ({p.metrics()[0]} Mp; stored={p.stored}, active={p.active}; options={p.options}; details={p.details})" for p in project.programs],
         "Accessories:",*[f"{a.quantity} × {a.name} @ {a.unit_cost} nuyen" for a in project.accessories],
         "Hardware:",*[f"{h.kind.title()} rating {h.rating}: {h.quote(project.deck.persona.mpcp):,.2f} nuyen" for h in project.hardware]])
