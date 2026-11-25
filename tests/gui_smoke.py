@@ -35,6 +35,15 @@ def main():
         app.refresh_hardware()
         assert app.project().totals().hardware_cost==1560
         assert app.current_character().name=="Unnamed"
+        from rules.deck_metadata import DeckMetadata
+        app.metadata=DeckMetadata(2,'Example systems')
+        app.calculate()
+        assert app.project().metadata.icon_rating==2
+        app.edit_metadata()
+        app.update()
+        for w in app.winfo_children():
+            if w.winfo_class()=='Toplevel':w.destroy()
+        assert not errors, errors
         assert not errors, errors
         print(f"Desktop layout passed: {len(expected)} sections at both window sizes; inventory and character checks passed.")
     finally:
