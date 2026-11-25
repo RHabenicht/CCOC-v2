@@ -1,6 +1,6 @@
 """CCOC-v2 preview desktop interface (Python 3.12 / Tk)."""
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, simpledialog
 from dataclasses import asdict
 from pathlib import Path
 from rules.persona import Persona
@@ -10,6 +10,7 @@ from rules.utilities import UTILITIES,WORMS
 from rules.ic import MULTIPLIERS
 from rules.program_market import offer
 from rules.documents import save,load,legacy_inspect,deck_sheet
+from rules.legacy import standard_decks,import_deck
 
 class App(tk.Tk):
     def __init__(self):
@@ -44,7 +45,7 @@ class App(tk.Tk):
             ttk.Checkbutton(tab,text=label,variable=self.vars[key]).grid(row=7+i//2,column=(i%2)*2,columnspan=2,sticky="w",pady=4)
         buttons=ttk.Frame(tab)
         buttons.grid(row=10,column=0,columnspan=4,sticky="ew",pady=12)
-        for label,command in [("Calculate",self.calculate),("Save",self.save_file),("Load",self.load_file),("Inspect legacy XML",self.inspect),("Export sheet",self.export)]:
+        for label,command in [("Calculate",self.calculate),("Save",self.save_file),("Load",self.load_file),("Inspect legacy XML",self.inspect),("Import legacy deck",self.import_legacy),("Export sheet",self.export)]:
             ttk.Button(buttons,text=label,command=command).pack(side="left",padx=3)
         self.result=tk.Text(tab,height=13,wrap="word")
         self.result.grid(row=11,column=0,columnspan=4,sticky="nsew")
@@ -96,6 +97,32 @@ class App(tk.Tk):
                 lines += [" | ".join(row) for row in legacy_inspect(path)]
                 self.show_result("\n".join(lines))
             except Exception as e: messagebox.showerror("Inspection failed",str(e))
+
+    def import_legacy(self):
+        path=filedialog.askopenfilename(filetypes=[("Legacy CCOC XML","*.xml")])
+        if not path:
+            return
+        try:
+            records=standard_decks(path)
+            if not records:
+                raise ValueError("No cyberterminal records found")
+            options="\n".join(f"{i}: {name} ({kind})" for i,name,kind in records)
+            index=simpledialog.askinteger("Select legacy record",options+"\n\nEnter the record number.",parent=self,minvalue=0)
+            if index is None:
+                return
+            item=import_deck(path,index)
+            msg="\n".join(item.warnings)+"\n\nLoad this partial conversion into the editor? The original XML will be unchanged."
+            if not messagebox.askyesno("Legacy conversion warnings",msg):
+                return
+            values=asdict(item.deck)
+            values.update(values.pop("persona"))
+            values["name"]=item.name
+            for k,v in values.items():
+                self.vars[k].set(v)
+            self.calculate()
+            self.status.set("Legacy deck converted. Review warnings and save as a new native project.")
+        except Exception as e:
+            messagebox.showerror("Legacy import failed",str(e))
 
     def export(self):
         path=filedialog.asksaveasfilename(defaultextension=".txt",filetypes=[("Text sheet","*.txt")])
