@@ -25,3 +25,17 @@ class ConstructionTests(unittest.TestCase):
         self.assertEqual(incompatible_after_mpcp_change(8,8),())
     def test_price_bands(self):
         self.assertEqual([offer(r,2).price for r in (3,4,7,10)],[1800,6400,49000,200000])
+
+    def test_asist(self):
+        self.assertEqual(asist(8).parts_cost,2850)
+        self.assertEqual(asist(8,False).parts_cost,1450)
+    def test_io(self):
+        self.assertEqual(io_module(8,480).installation_time,5)
+        self.assertEqual(io_module(8,480).parts_cost,1680)
+        with self.assertRaises(ValueError):
+            io_module(8,810)
+    def test_iccm(self):
+        self.assertEqual(iccm(8).parts_cost,1280)
+    def test_icon(self):
+        with self.assertRaises(ValueError):
+            icon(8,9)
