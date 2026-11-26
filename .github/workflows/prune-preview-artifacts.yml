@@ -16,20 +16,24 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Verify newest installer and delete selected obsolete artifacts
+      - name: Preserve newest successful preview and remove older previews
         shell: bash
         run: |
           set -euo pipefail
-          keep=15061480182
-          gh api "repos/$GH_REPO/actions/artifacts/$keep" --jq 'select(.expired == false and .name == "CCOC-v2-Windows-x64-preview") | .id' | grep -Fx "$keep"
-          for id in 15059095116 15058956364 15058742585 15058989184; do
-            info=$(gh api "repos/$GH_REPO/actions/artifacts/$id")
-            name=$(jq -r '.name' <<< "$info")
-            if [[ "$name" != "CCOC-v2-Windows-x64-preview" ]]; then
-              echo "Refusing to delete unexpected artifact $id"
-              exit 1
-            fi
-            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"
-            echo "Deleted artifact $id"
+          artifacts=$(gh api --paginate --slurp "repos/$GH_REPO/actions/artifacts?per_page=100" --jq '[.[].artifacts[]] | sort_by(.created_at) | reverse')
+          keep=""
+          for id in $(jq -r '.[] | select(.name == "CCOC-v2-Windows-x64-preview" and .expired == false) | .id' <<< "$artifacts"); do
+            run=$(jq -r --argjson id "$id" '.[] | select(.id == $id) | .workflow_run.id' <<< "$artifacts")
+            conclusion=$(gh api "repos/$GH_REPO/actions/runs/$run" --jq '.conclusion')
+            if [[ "$conclusion" == "success" ]]; then keep="$id"; break; fi
           done
-          echo "Preserved verified installer $keep"
+          if [[ -z "$keep" ]]; then
+            echo "No successful preview verified; preserving all artifacts."
+            exit 0
+          fi
+          echo "Preserved successful preview $keep"
+          for id in $(jq -r --argjson keep "$keep" '.[] | select(.name == "CCOC-v2-Windows-x64-preview" and .id < $keep) | .id' <<< "$artifacts"); do
+            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"
+            echo "Deleted obsolete preview $id"
+          done
+          gh api --paginate --slurp "repos/$GH_REPO/actions/artifacts?per_page=100" --jq '[.[].artifacts[] | {id,name,size_in_bytes,expired}]'
