@@ -20,7 +20,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          artifacts=$(gh api --paginate --slurp "repos/$GH_REPO/actions/artifacts?per_page=100" --jq '[.[].artifacts[]] | sort_by(.created_at) | reverse')
+          artifacts=$(gh api --paginate --slurp "repos/$GH_REPO/actions/artifacts?per_page=100" | jq '[.[].artifacts[]] | sort_by(.created_at) | reverse')
           keep=""
           for id in $(jq -r '.[] | select(.name == "CCOC-v2-Windows-x64-preview" and .expired == false) | .id' <<< "$artifacts"); do
             run=$(jq -r --argjson id "$id" '.[] | select(.id == $id) | .workflow_run.id' <<< "$artifacts")
@@ -36,4 +36,4 @@ jobs:
             gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"
             echo "Deleted obsolete preview $id"
           done
-          gh api --paginate --slurp "repos/$GH_REPO/actions/artifacts?per_page=100" --jq '[.[].artifacts[] | {id,name,size_in_bytes,expired}]'
+          gh api --paginate --slurp "repos/$GH_REPO/actions/artifacts?per_page=100" | jq '[.[].artifacts[] | {id,name,size_in_bytes,expired}]'
